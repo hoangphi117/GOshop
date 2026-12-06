@@ -1,15 +1,16 @@
 # One-container backend on a plain VPS, alongside managed services.
 #
 # This is the VPS sibling of deploy/render/Dockerfile.all: the same image, the
-# same 17 processes, the same start.sh. Postgres stays on Supabase, Kafka on
-# Redpanda Cloud, Meilisearch on Meilisearch Cloud. Redis runs here as a local
-# container: Render Key Value free refuses external traffic and its internal
-# hostname does not resolve outside Render's network.
+# same 17 processes, the same start.sh. Postgres stays on Supabase and Kafka on
+# Redpanda Cloud. Redis and Meilisearch run here as local containers: Render
+# Key Value free refuses external traffic, and Meilisearch Cloud expires after
+# a 14-day trial.
 #
 # Why not docker-compose.prod.yml: that file declares 3072 MB of mem_limit
-# (1536 of it the torch embedder) and its own Kafka/Redis/Meilisearch/Prometheus.
-# It needs ~4 GB. This one fits ~1.5-1.6 GB: the embedder here is the ONNX
-# sidecar (docker/embedder), a few hundred MB, not the ~800 MB torch runtime.
+# (1536 of it the torch embedder) and its own Kafka/Prometheus/Grafana stack.
+# It needs ~4 GB. This one fits ~1.5-1.8 GB: the embedder here is the ONNX
+# sidecar (docker/embedder), a few hundred MB, not the ~800 MB torch runtime,
+# and Meilisearch is capped at 256 MB (128 MB indexing budget).
 #
 # Usage on the VPS:
 #   CI publishes ghcr.io/hoangphi117/goshop/{backend,embedder}:<sha> and
@@ -51,11 +52,16 @@ services:
       # is a plain HTTP URL; without it recommendations falls back to
       # best-sellers and keyword-only search (docs/DEPLOY-VPS.md).
       EMBEDDER_URL: "http://embedder:8096"
+      # Overrides MEILISEARCH_HOST from .env so catalog/search always dials the
+      # local container instead of an expired Meilisearch Cloud endpoint.
+      MEILISEARCH_HOST: "http://meilisearch:7700"
     depends_on:
       # Start the backend only once the sidecar answers, so the first search
       # does not race the container's own start. The model loads on first use
       # (see app.py), so this is a process-up check, not a warm-model one.
       embedder:
+        condition: service_healthy
+      meilisearch:
         condition: service_healthy
     # Per-process cap. 17 processes x 96 MiB of Go heap should stay under
     # 1.6 GB worst case; the soft cap lets the runtime survive a spike rather
@@ -155,10 +161,40 @@ services:
     networks:
       - goshop
 
+  # Keyword search index (~5k products). Replaces Meilisearch Cloud so the
+  # stack does not expire with a 14-day trial. No host port: only backend
+  # reaches :7700 over the compose network; storefront autocomplete falls back
+  # to /api/v1/products/suggest when NEXT_PUBLIC_MEILISEARCH_URL is unset.
+  meilisearch:
+    image: getmeili/meilisearch:v1.12
+    container_name: goshop-meilisearch
+    restart: unless-stopped
+    environment:
+      MEILI_MASTER_KEY: "${MEILISEARCH_MASTER_KEY:?set MEILISEARCH_MASTER_KEY in backend/.env}"
+      MEILI_ENV: "production"
+      MEILI_NO_ANALYTICS: "true"
+      MEILI_MAX_INDEXING_MEMORY: "128Mb"
+      MEILI_MAX_INDEXING_THREADS: "1"
+    volumes:
+      - meilisearch-data:/meili_data
+    mem_limit: 256m
+    cpus: 0.5
+    expose:
+      - "7700"
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "http://127.0.0.1:7700/health"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 10s
+    networks:
+      - goshop
+
 volumes:
   caddy-data:
   caddy-config:
   redis-data:
+  meilisearch-data:
 
 networks:
   goshop:
