@@ -440,7 +440,7 @@ func (b *kafkaBroker) Close() error {
 
 // IsHealthy dials the cluster leader. Cheap enough for /health polling.
 func (b *kafkaBroker) IsHealthy() bool {
-	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
 	defer cancel()
 	conn, err := kafka.DialContext(ctx, "tcp", b.brokers[0])
 	if err != nil {
