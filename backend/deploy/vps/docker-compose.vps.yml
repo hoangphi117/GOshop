@@ -55,6 +55,16 @@ services:
       # Overrides MEILISEARCH_HOST from .env so catalog/search always dials the
       # local container instead of an expired Meilisearch Cloud endpoint.
       MEILISEARCH_HOST: "http://meilisearch:7700"
+      # Local single-node Redpanda replaces Redpanda Cloud Serverless (which
+      # dropped/blocked VPS outbound TCP to :9092). Plaintext on the internal
+      # compose network, so TLS/SASL vars from backend/.env are cleared.
+      KAFKA_BROKERS: "redpanda:9092"
+      KAFKA_TLS_ENABLED: "false"
+      KAFKA_TLS_CA_FILE: ""
+      KAFKA_TLS_SERVER_NAME: ""
+      KAFKA_TLS_SKIP_VERIFY: "false"
+      KAFKA_SASL_USER: ""
+      KAFKA_SASL_PASSWORD: ""
     depends_on:
       # Start the backend only once the sidecar answers, so the first search
       # does not race the container's own start. The model loads on first use
@@ -62,6 +72,8 @@ services:
       embedder:
         condition: service_healthy
       meilisearch:
+        condition: service_healthy
+      redpanda:
         condition: service_healthy
     # Per-process cap. 17 processes x 96 MiB of Go heap should stay under
     # 1.6 GB worst case; the soft cap lets the runtime survive a spike rather
@@ -190,11 +202,59 @@ services:
     networks:
       - goshop
 
+  # Single-node Kafka-compatible broker in C++ (no JVM overhead). Fits in
+  # ~260-330 MB RAM on the 2 GB VPS and avoids external Redpanda Cloud blocks.
+  redpanda:
+    image: redpandadata/redpanda:v24.2.15
+    container_name: goshop-redpanda
+    restart: unless-stopped
+    command:
+      - redpanda
+      - start
+      - --overprovisioned
+      - --smp
+      - "1"
+      - --memory
+      - 256M
+      - --reserve-memory
+      - 0M
+      - --node-id
+      - "0"
+      - --check=false
+      - --kafka-addr
+      - internal://0.0.0.0:9092
+      - --advertise-kafka-addr
+      - internal://redpanda:9092
+      - --pandaproxy-addr
+      - internal://0.0.0.0:8082
+      - --advertise-pandaproxy-addr
+      - internal://redpanda:8082
+      - --rpc-addr
+      - 0.0.0.0:33145
+      - --advertise-rpc-addr
+      - redpanda:33145
+      - --default-log-level=warn
+    volumes:
+      - redpanda-data:/var/lib/redpanda/data
+    mem_limit: 384m
+    cpus: 0.5
+    expose:
+      - "9092"
+    healthcheck:
+      test: ["CMD-SHELL", "rpk cluster health | grep -q 'Healthy:.*true'"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+    networks:
+      - goshop
+
 volumes:
   caddy-data:
   caddy-config:
   redis-data:
   meilisearch-data:
+  redpanda-data:
 
 networks:
   goshop:
