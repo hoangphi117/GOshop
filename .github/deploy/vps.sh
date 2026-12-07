@@ -50,8 +50,8 @@ docker network inspect goshop >/dev/null 2>&1 || docker network create goshop
 docker compose "${COMPOSE_ARGS[@]}" pull backend embedder
 docker compose "${COMPOSE_ARGS[@]}" up -d --no-build --remove-orphans
 
-echo "waiting for goshop-backend to report healthy (start_period is 180s)..."
-for _ in $(seq 1 60); do
+echo "waiting for goshop-backend to report healthy (start_period is 240s)..."
+for _ in $(seq 1 84); do
   state=$(docker inspect --format '{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}' goshop-backend 2>/dev/null || echo missing)
   case "$state" in
   healthy)
