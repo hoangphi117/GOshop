@@ -578,15 +578,16 @@ Tested on the local production-shaped Docker topology (`Nginx` least-conn → `a
 
 | Workload / Scope | Throughput / Rate | Median / P95 Latency | Error Rate / Notes |
 | :--- | :--- | :--- | :--- |
-| **Read Path — Steady Load** (`loadtest`: categories, list, filter, detail) | 20 req/s | **3.76 ms / 13.31 ms** | **0.00%** errors (`1` VU sufficient) |
-| **Read Path — Stress** (`stresstest` via Nginx `api1`+`api2` + 4-layer Redis/L1 cache) | **661.4 req/s** *(peaked at 1,500 req/s)* | **7.45 ms** *(200 OK med)* | **0** server crashes (`502=0`); `503` load shedding dropped **98.8%** (`21,673` → `251`) |
-| **Read Path — Spike** (`spiketest`: 100 → 1,000 req/s in 5s) | **436.6 req/s** | **15.84 ms** *(200 OK med)*; `/categories` P95 **112.6 ms** | **0** server crashes (`502=0`); `503` reduced **99.6%** (`14,113` → `50`) |
+| **Read Path — Steady Load** (`loadtest`: categories, list, filter, detail) | 20 req/s (`3,030` reqs) | **3.51 ms / 11.97 ms**; `/categories` P95 **776.64 µs** | **0.00%** errors (`100%` checks pass; edge `HIT` on `/categories` & `/banners`) |
+| **Read Path — Stress** (`stresstest` via `api1`, peak `1,500 req/s`) | **460.4 req/s** *(peaked at 1,500 req/s)* | **4.17 ms** *(200 OK med)* | **0** `502`/`504` crashes |
+| **Read Path — Spike** (`spiketest`: `100 → 1,000 req/s` in 5s) | **371.3 req/s** (`59,519` reqs) | **15.84 ms** *(baseline)*; `/categories` **100%** 200 OK | **0** `503` (with graceful stock fallback), **0** `502`/`504`, `97.33%` checks pass |
 | **Write Path — Checkout Burst** (`order_burst_test`: `POST /api/v1/orders` COD) | 10 orders/s (`51` orders) | **19.15 ms / 258.87 ms** | **0.00%** errors (`100%` Saga + Outbox pass) |
 | **Hybrid Search** (`GET /api/v1/products/search`: Meilisearch + `pgvector` RRF) | 20 req/s (`301` queries) | **31.14 ms / 37.90 ms** | **0.00%** errors (`max 90.23 ms`) |
 
 **Key Engineering Outcomes:**
-- **4-Layer Caching & Stampede Protection:** Added L1/L2 Redis Cache-Aside + `singleflight` for product listings, product details, categories, and short-TTL (`15s`) inventory stock hydration, cutting `503` load-shedding responses by **>98%** under 1,000–1,500 req/s spikes and dropping P95 browsing latency by **11–21x**.
-- **Zero-Downtime Load Shedding:** Under extreme Docker socket saturation (`1,500 req/s`), the Go services maintained `0` `502`/`504` crashes via backpressure (`503`).
+- **4-Layer Caching & Stampede Protection:** Added L1/L2 Redis Cache-Aside + `singleflight` + batched Redis `MGET`/`MSET` for stock hydration (`30s` TTL with graceful fallback on `inventory` timeout), eliminating `503` errors (`22,170 → 0`) under `1,000 req/s` spikes.
+- **Hot-Path Gateway, Logger & Edge Caching:** Tuned shared reverse-proxy connection pools (`MaxIdleConnsPerHost: 128`), disabled JSON body buffering in production `LoggerMiddleware` (**19.1x** faster, **-82.5%** memory, **-95%** allocs), and added `Cache-Control` + Nginx `proxy_cache` (`X-Cache-Status: HIT`), cutting `/categories` P95 to **776.64 µs**.
+- **Zero-Downtime Load Shedding:** Under extreme Docker socket saturation (`1,000–1,500 req/s`), the Go services maintained `0` `502`/`504` crashes.
 
 ---
 
