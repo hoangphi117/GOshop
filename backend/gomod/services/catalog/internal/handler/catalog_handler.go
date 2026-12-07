@@ -61,6 +61,8 @@ func (h *CatalogHandler) CreateCategory(c *gin.Context) {
 	utils.ResponseSuccess(c, http.StatusCreated, "Category created successfully", cat)
 }
 
+const publicReadCacheControl = "public, max-age=30, s-maxage=60, stale-while-revalidate=120"
+
 // GetAllCategories godoc
 // @Summary      Get all categories
 // @Description  Get paginated list of categories
@@ -87,6 +89,7 @@ func (h *CatalogHandler) GetAllCategories(c *gin.Context) {
 		return
 	}
 
+	c.Header("Cache-Control", publicReadCacheControl)
 	utils.ResponseSuccess(c, http.StatusOK, "Categories retrieved successfully", cats)
 }
 
@@ -98,6 +101,7 @@ func (h *CatalogHandler) GetCategoryTree(c *gin.Context) {
 		return
 	}
 
+	c.Header("Cache-Control", publicReadCacheControl)
 	utils.ResponseSuccess(c, http.StatusOK, "Category tree retrieved successfully", tree)
 }
 
@@ -109,6 +113,7 @@ func (h *CatalogHandler) GetCategoryBySlug(c *gin.Context) {
 			utils.ResponseError(c, err)
 			return
 		}
+		c.Header("Cache-Control", publicReadCacheControl)
 		utils.ResponseSuccess(c, http.StatusOK, "Category retrieved successfully", cat)
 		return
 	}
@@ -119,6 +124,7 @@ func (h *CatalogHandler) GetCategoryBySlug(c *gin.Context) {
 		return
 	}
 
+	c.Header("Cache-Control", publicReadCacheControl)
 	utils.ResponseSuccess(c, http.StatusOK, "Category retrieved successfully", cat)
 }
 
@@ -129,6 +135,7 @@ func (h *CatalogHandler) GetCategoryFacets(c *gin.Context) {
 		utils.ResponseError(c, err)
 		return
 	}
+	c.Header("Cache-Control", publicReadCacheControl)
 	utils.ResponseSuccess(c, http.StatusOK, "Category facets retrieved successfully", facets)
 }
 

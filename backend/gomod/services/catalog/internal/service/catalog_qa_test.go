@@ -79,11 +79,15 @@ func (r *qaCatalogRepo) InsertOutboxEvent(ctx context.Context, aggType, aggID, e
 
 type qaInvClient struct {
 	inventorycontract.InventoryClient
-	stock    []inventorycontract.StockItemInfo
-	adjustFn func(ctx context.Context, in inventorycontract.AdjustStockInput) (*inventorycontract.AdjustStockResult, error)
+	stock       []inventorycontract.StockItemInfo
+	getStockErr error
+	adjustFn    func(ctx context.Context, in inventorycontract.AdjustStockInput) (*inventorycontract.AdjustStockResult, error)
 }
 
 func (c *qaInvClient) GetStock(context.Context, []string, []int32) ([]inventorycontract.StockItemInfo, error) {
+	if c.getStockErr != nil {
+		return nil, c.getStockErr
+	}
 	return c.stock, nil
 }
 func (c *qaInvClient) AdjustStock(ctx context.Context, in inventorycontract.AdjustStockInput) (*inventorycontract.AdjustStockResult, error) {
@@ -374,6 +378,24 @@ func TestImportProductsCSV_ValidAndInvalidRows(t *testing.T) {
 		assert.Equal(t, 3, res.ErrorCount)
 		require.Len(t, res.Errors, 3)
 	})
+}
+
+func TestCatalogService_EnrichStock_GracefulFallback(t *testing.T) {
+	svc := &catalogService{
+		cache:           newCatalogMemCache(),
+		inventoryClient: &qaInvClient{getStockErr: errors.New("inventory timeout")},
+	}
+
+	single := dto.ProductDTO{UUID: uuid.NewString(), Stock: 7}
+	require.NoError(t, svc.enrichStockForDTO(context.Background(), &single))
+	assert.Equal(t, int32(7), single.Stock)
+
+	list, err := svc.enrichStockForDTOs(context.Background(), []dto.ProductDTO{
+		{UUID: uuid.NewString(), Stock: 3},
+		{UUID: uuid.NewString(), Stock: 0},
+	})
+	require.NoError(t, err)
+	require.Len(t, list, 2)
 }
 
 var _ repository.CatalogRepository = (*qaCatalogRepo)(nil)

@@ -345,3 +345,85 @@ func (cs *redisCacheService) TTL(key string) (time.Duration, error) {
 	cs.recordRedisSuccess()
 	return dur, nil
 }
+
+func (cs *redisCacheService) MGet(keys []string) (map[string][]byte, error) {
+	hits := make(map[string][]byte, len(keys))
+	if len(keys) == 0 {
+		return hits, nil
+	}
+
+	missing := make([]string, 0, len(keys))
+	for _, k := range keys {
+		if data, ok := cs.getMemory(k); ok {
+			hits[k] = data
+		} else {
+			missing = append(missing, k)
+		}
+	}
+
+	if len(missing) == 0 || !cs.isRedisAvailable() {
+		return hits, nil
+	}
+
+	ctx, cancel := context.WithTimeout(cs.ctx, 1*time.Second)
+	defer cancel()
+
+	vals, err := cs.rdb.MGet(ctx, missing...).Result()
+	if err != nil {
+		cs.recordRedisError(err)
+		return hits, err
+	}
+	cs.recordRedisSuccess()
+
+	for i, val := range vals {
+		if val == nil || i >= len(missing) {
+			continue
+		}
+		var data []byte
+		switch v := val.(type) {
+		case string:
+			data = []byte(v)
+		case []byte:
+			data = v
+		default:
+			continue
+		}
+		hits[missing[i]] = data
+		cs.setMemory(missing[i], data, 30*time.Second)
+	}
+	return hits, nil
+}
+
+func (cs *redisCacheService) MSet(items map[string]any, ttl time.Duration) error {
+	if len(items) == 0 {
+		return nil
+	}
+
+	encoded := make(map[string][]byte, len(items))
+	for k, v := range items {
+		data, err := json.Marshal(v)
+		if err != nil {
+			continue
+		}
+		cs.setMemory(k, data, ttl)
+		encoded[k] = data
+	}
+
+	if len(encoded) == 0 || !cs.isRedisAvailable() {
+		return nil
+	}
+
+	ctx, cancel := context.WithTimeout(cs.ctx, 1*time.Second)
+	defer cancel()
+
+	pipe := cs.rdb.Pipeline()
+	for k, data := range encoded {
+		pipe.Set(ctx, k, data, ttl)
+	}
+	if _, err := pipe.Exec(ctx); err != nil {
+		cs.recordRedisError(err)
+		return err
+	}
+	cs.recordRedisSuccess()
+	return nil
+}

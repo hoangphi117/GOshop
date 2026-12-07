@@ -304,6 +304,15 @@ location /api/v1/banners {
     proxy_read_timeout 60s;
     proxy_send_timeout 60s;
     proxy_request_buffering off;
+
+    proxy_cache goshop_public_cache;
+    proxy_cache_methods GET HEAD;
+    proxy_cache_valid 200 30s;
+    proxy_cache_lock on;
+    proxy_cache_use_stale error timeout updating http_500 http_502 http_503 http_504;
+    proxy_ignore_headers Set-Cookie;
+    add_header X-Cache-Status $upstream_cache_status always;
+
     limit_req zone=api_read burst=200 nodelay;
 }
 
@@ -536,6 +545,38 @@ location = /api/v1/assistant/stream {
     # unbounded: the assistant's own WriteTimeout is the real ceiling.
     proxy_read_timeout 180s;
     proxy_send_timeout 180s;
+    limit_req zone=api_read burst=200 nodelay;
+}
+
+# -----------------------------------------------------------------------------
+# 4c. PUBLIC CATEGORIES EDGE CACHE (/api/v1/categories) - PHẢI ĐỨNG TRƯỚC /api/v1/
+# -----------------------------------------------------------------------------
+# Still proxies through goshop_backend (API gateway) so routing stays in one
+# table, while caching GET/HEAD responses at the edge to protect 1-vCPU hosts.
+location /api/v1/categories {
+    include /etc/nginx/conf.d/cors-headers.inc;
+    proxy_pass http://goshop_backend;
+    proxy_http_version 1.1;
+    proxy_set_header Connection "";
+    proxy_set_header Host $host;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_set_header X-Request-ID $request_id;
+    proxy_set_header X-API-KEY $goshop_api_key;
+    proxy_connect_timeout 10s;
+    proxy_read_timeout 60s;
+    proxy_send_timeout 60s;
+    proxy_request_buffering off;
+
+    proxy_cache goshop_public_cache;
+    proxy_cache_methods GET HEAD;
+    proxy_cache_valid 200 30s;
+    proxy_cache_lock on;
+    proxy_cache_use_stale error timeout updating http_500 http_502 http_503 http_504;
+    proxy_ignore_headers Set-Cookie;
+    add_header X-Cache-Status $upstream_cache_status always;
+
     limit_req zone=api_read burst=200 nodelay;
 }
 
