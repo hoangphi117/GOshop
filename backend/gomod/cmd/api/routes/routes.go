@@ -6,6 +6,7 @@ import (
 	"net/url"
 	"os"
 	"strings"
+	"time"
 
 	"github.com/gin-contrib/gzip"
 	"github.com/gin-gonic/gin"
@@ -21,6 +22,17 @@ import (
 
 type Route interface {
 	Register(r *gin.RouterGroup)
+}
+
+func newProxyTransport() *http.Transport {
+	transport := http.DefaultTransport.(*http.Transport).Clone()
+	transport.DisableCompression = true
+	// Default MaxIdleConnsPerHost is 2, which causes TCP socket churn and
+	// TIME_WAIT exhaustion under high-throughput bursts (600-1,500 req/s).
+	transport.MaxIdleConns = 512
+	transport.MaxIdleConnsPerHost = 128
+	transport.IdleConnTimeout = 90 * time.Second
+	return transport
 }
 
 func RegisterRoutes(r *gin.Engine, authService auth.TokenService, cacheService cache.RedisCacheService, normalRoutes []Route, adminRoutes []Route) {
@@ -56,13 +68,13 @@ func RegisterRoutes(r *gin.Engine, authService auth.TokenService, cacheService c
 	v1api := r.Group("/api/v1")
 	v1api.GET("/.well-known/jwks.json", jwksHandler)
 
+	sharedProxyTransport := newProxyTransport()
+
 	// API Gateway reverse proxy for Identity microservice endpoints
 	identityURL := utils.GetEnv("IDENTITY_SERVICE_URL", "http://localhost:8081")
 	if parsedIdentityURL, err := url.Parse(identityURL); err == nil && parsedIdentityURL.Scheme != "" {
 		identityProxy := httputil.NewSingleHostReverseProxy(parsedIdentityURL)
-		transport := http.DefaultTransport.(*http.Transport).Clone()
-		transport.DisableCompression = true
-		identityProxy.Transport = transport
+		identityProxy.Transport = sharedProxyTransport
 
 		identityProxy.ModifyResponse = func(resp *http.Response) error {
 			// Strip upstream CORS headers to prevent duplicate values when combined with Gateway CORS middleware
@@ -94,9 +106,7 @@ func RegisterRoutes(r *gin.Engine, authService auth.TokenService, cacheService c
 	notificationURL := utils.GetEnv("NOTIFICATION_SERVICE_URL", "http://localhost:8082")
 	if parsedNotifURL, err := url.Parse(notificationURL); err == nil && parsedNotifURL.Scheme != "" {
 		notifProxy := httputil.NewSingleHostReverseProxy(parsedNotifURL)
-		transport := http.DefaultTransport.(*http.Transport).Clone()
-		transport.DisableCompression = true
-		notifProxy.Transport = transport
+		notifProxy.Transport = sharedProxyTransport
 
 		notifProxy.ModifyResponse = func(resp *http.Response) error {
 			resp.Header.Del("Access-Control-Allow-Origin")
@@ -122,9 +132,7 @@ func RegisterRoutes(r *gin.Engine, authService auth.TokenService, cacheService c
 	paymentURL := utils.GetEnv("PAYMENT_SERVICE_URL", "http://localhost:8083")
 	if parsedPaymentURL, err := url.Parse(paymentURL); err == nil && parsedPaymentURL.Scheme != "" {
 		paymentProxy := httputil.NewSingleHostReverseProxy(parsedPaymentURL)
-		transport := http.DefaultTransport.(*http.Transport).Clone()
-		transport.DisableCompression = true
-		paymentProxy.Transport = transport
+		paymentProxy.Transport = sharedProxyTransport
 
 		paymentProxy.ModifyResponse = func(resp *http.Response) error {
 			resp.Header.Del("Access-Control-Allow-Origin")
@@ -153,9 +161,7 @@ func RegisterRoutes(r *gin.Engine, authService auth.TokenService, cacheService c
 	if couponURL != "" {
 		if parsedCouponURL, err := url.Parse(couponURL); err == nil && parsedCouponURL.Scheme != "" {
 			couponProxy := httputil.NewSingleHostReverseProxy(parsedCouponURL)
-			transport := http.DefaultTransport.(*http.Transport).Clone()
-			transport.DisableCompression = true
-			couponProxy.Transport = transport
+			couponProxy.Transport = sharedProxyTransport
 
 			couponProxy.ModifyResponse = func(resp *http.Response) error {
 				resp.Header.Del("Access-Control-Allow-Origin")
@@ -183,9 +189,7 @@ func RegisterRoutes(r *gin.Engine, authService auth.TokenService, cacheService c
 	if inventoryURL != "" {
 		if parsedInventoryURL, err := url.Parse(inventoryURL); err == nil && parsedInventoryURL.Scheme != "" {
 			inventoryProxy := httputil.NewSingleHostReverseProxy(parsedInventoryURL)
-			transport := http.DefaultTransport.(*http.Transport).Clone()
-			transport.DisableCompression = true
-			inventoryProxy.Transport = transport
+			inventoryProxy.Transport = sharedProxyTransport
 
 			inventoryProxy.ModifyResponse = func(resp *http.Response) error {
 				resp.Header.Del("Access-Control-Allow-Origin")
@@ -215,9 +219,7 @@ func RegisterRoutes(r *gin.Engine, authService auth.TokenService, cacheService c
 	if catalogURL != "" {
 		if parsedCatalogURL, err := url.Parse(catalogURL); err == nil && parsedCatalogURL.Scheme != "" {
 			catalogProxy := httputil.NewSingleHostReverseProxy(parsedCatalogURL)
-			transport := http.DefaultTransport.(*http.Transport).Clone()
-			transport.DisableCompression = true
-			catalogProxy.Transport = transport
+			catalogProxy.Transport = sharedProxyTransport
 
 			catalogProxy.ModifyResponse = func(resp *http.Response) error {
 				resp.Header.Del("Access-Control-Allow-Origin")
@@ -263,9 +265,7 @@ func RegisterRoutes(r *gin.Engine, authService auth.TokenService, cacheService c
 	if cartURL != "" {
 		if parsedCartURL, err := url.Parse(cartURL); err == nil && parsedCartURL.Scheme != "" {
 			cartProxy := httputil.NewSingleHostReverseProxy(parsedCartURL)
-			transport := http.DefaultTransport.(*http.Transport).Clone()
-			transport.DisableCompression = true
-			cartProxy.Transport = transport
+			cartProxy.Transport = sharedProxyTransport
 
 			cartProxy.ModifyResponse = func(resp *http.Response) error {
 				resp.Header.Del("Access-Control-Allow-Origin")
@@ -293,9 +293,7 @@ func RegisterRoutes(r *gin.Engine, authService auth.TokenService, cacheService c
 	if bannerURL != "" {
 		if parsedBannerURL, err := url.Parse(bannerURL); err == nil && parsedBannerURL.Scheme != "" {
 			bannerProxy := httputil.NewSingleHostReverseProxy(parsedBannerURL)
-			transport := http.DefaultTransport.(*http.Transport).Clone()
-			transport.DisableCompression = true
-			bannerProxy.Transport = transport
+			bannerProxy.Transport = sharedProxyTransport
 
 			bannerProxy.ModifyResponse = func(resp *http.Response) error {
 				resp.Header.Del("Access-Control-Allow-Origin")
@@ -325,9 +323,7 @@ func RegisterRoutes(r *gin.Engine, authService auth.TokenService, cacheService c
 	if recsURL != "" {
 		if parsedRecsURL, err := url.Parse(recsURL); err == nil && parsedRecsURL.Scheme != "" {
 			recsProxy := httputil.NewSingleHostReverseProxy(parsedRecsURL)
-			transport := http.DefaultTransport.(*http.Transport).Clone()
-			transport.DisableCompression = true
-			recsProxy.Transport = transport
+			recsProxy.Transport = sharedProxyTransport
 
 			recsProxy.ModifyResponse = func(resp *http.Response) error {
 				resp.Header.Del("Access-Control-Allow-Origin")
@@ -361,9 +357,7 @@ func RegisterRoutes(r *gin.Engine, authService auth.TokenService, cacheService c
 	if orderURL != "" {
 		if parsedOrderURL, err := url.Parse(orderURL); err == nil && parsedOrderURL.Scheme != "" {
 			orderProxy := httputil.NewSingleHostReverseProxy(parsedOrderURL)
-			transport := http.DefaultTransport.(*http.Transport).Clone()
-			transport.DisableCompression = true
-			orderProxy.Transport = transport
+			orderProxy.Transport = sharedProxyTransport
 
 			orderProxy.ModifyResponse = func(resp *http.Response) error {
 				resp.Header.Del("Access-Control-Allow-Origin")
@@ -398,9 +392,7 @@ func RegisterRoutes(r *gin.Engine, authService auth.TokenService, cacheService c
 	if reviewURL != "" {
 		if parsedReviewURL, err := url.Parse(reviewURL); err == nil && parsedReviewURL.Scheme != "" {
 			reviewProxy := httputil.NewSingleHostReverseProxy(parsedReviewURL)
-			transport := http.DefaultTransport.(*http.Transport).Clone()
-			transport.DisableCompression = true
-			reviewProxy.Transport = transport
+			reviewProxy.Transport = sharedProxyTransport
 
 			reviewProxy.ModifyResponse = func(resp *http.Response) error {
 				resp.Header.Del("Access-Control-Allow-Origin")
@@ -432,9 +424,7 @@ func RegisterRoutes(r *gin.Engine, authService auth.TokenService, cacheService c
 	if analyticsURL != "" {
 		if parsedAnalyticsURL, err := url.Parse(analyticsURL); err == nil && parsedAnalyticsURL.Scheme != "" {
 			analyticsProxy := httputil.NewSingleHostReverseProxy(parsedAnalyticsURL)
-			transport := http.DefaultTransport.(*http.Transport).Clone()
-			transport.DisableCompression = true
-			analyticsProxy.Transport = transport
+			analyticsProxy.Transport = sharedProxyTransport
 
 			analyticsProxy.ModifyResponse = func(resp *http.Response) error {
 				resp.Header.Del("Access-Control-Allow-Origin")
@@ -469,9 +459,7 @@ func RegisterRoutes(r *gin.Engine, authService auth.TokenService, cacheService c
 	if chatURL != "" {
 		if parsedChatURL, err := url.Parse(chatURL); err == nil && parsedChatURL.Scheme != "" {
 			chatProxy := httputil.NewSingleHostReverseProxy(parsedChatURL)
-			transport := http.DefaultTransport.(*http.Transport).Clone()
-			transport.DisableCompression = true
-			chatProxy.Transport = transport
+			chatProxy.Transport = sharedProxyTransport
 
 			chatProxy.ModifyResponse = func(resp *http.Response) error {
 				resp.Header.Del("Access-Control-Allow-Origin")
@@ -502,9 +490,7 @@ func RegisterRoutes(r *gin.Engine, authService auth.TokenService, cacheService c
 	if mediaURL != "" {
 		if parsedMediaURL, err := url.Parse(mediaURL); err == nil && parsedMediaURL.Scheme != "" {
 			mediaProxy := httputil.NewSingleHostReverseProxy(parsedMediaURL)
-			transport := http.DefaultTransport.(*http.Transport).Clone()
-			transport.DisableCompression = true
-			mediaProxy.Transport = transport
+			mediaProxy.Transport = sharedProxyTransport
 
 			mediaProxy.ModifyResponse = func(resp *http.Response) error {
 				resp.Header.Del("Access-Control-Allow-Origin")
@@ -534,9 +520,7 @@ func RegisterRoutes(r *gin.Engine, authService auth.TokenService, cacheService c
 	if assistantURL != "" {
 		if parsedAssistantURL, err := url.Parse(assistantURL); err == nil && parsedAssistantURL.Scheme != "" {
 			assistantProxy := httputil.NewSingleHostReverseProxy(parsedAssistantURL)
-			transport := http.DefaultTransport.(*http.Transport).Clone()
-			transport.DisableCompression = true
-			assistantProxy.Transport = transport
+			assistantProxy.Transport = sharedProxyTransport
 			assistantProxy.FlushInterval = -1
 
 			assistantProxy.ModifyResponse = func(resp *http.Response) error {

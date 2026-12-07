@@ -395,7 +395,10 @@ func (s *catalogService) TrashCategory(ctx context.Context, u uuid.UUID) error {
 // PRODUCTS
 // =============================================================================
 
-const stockCacheTTL = 15 * time.Second
+const (
+	stockCacheTTL     = 30 * time.Second
+	stockFetchTimeout = 1500 * time.Millisecond
+)
 
 func (s *catalogService) invalidateProductCaches() {
 	if s.cache != nil {
@@ -417,24 +420,28 @@ func (s *catalogService) enrichStockForDTO(ctx context.Context, d *dto.ProductDT
 		}
 	}
 	if s.inventoryClient == nil {
-		return utils.NewError(utils.ErrCodeServiceUnavailable, "inventory service is unavailable")
+		logger.Log.Warn().Str("product_uuid", d.UUID).Msg("Inventory client unavailable, returning fallback stock")
+		return nil
 	}
 	resAny, err, _ := s.sf.Do("stock:"+d.UUID, func() (any, error) {
-		stocks, err := s.inventoryClient.GetStock(ctx, []string{d.UUID}, nil)
+		fetchCtx, cancel := context.WithTimeout(context.Background(), stockFetchTimeout)
+		defer cancel()
+		stocks, err := s.inventoryClient.GetStock(fetchCtx, []string{d.UUID}, nil)
 		if err != nil {
-			return nil, utils.WrapError(utils.ErrCodeServiceUnavailable, "failed to fetch stock from inventory service", err)
+			return nil, err
 		}
-		if len(stocks) == 0 {
-			return nil, utils.NewError(utils.ErrCodeServiceUnavailable, "inventory stock record is unavailable")
+		var qty int32
+		if len(stocks) > 0 {
+			qty = stocks[0].Quantity
 		}
-		qty := stocks[0].Quantity
 		if s.cache != nil {
 			_ = s.cache.Set(cacheKey, qty, stockCacheTTL)
 		}
 		return qty, nil
 	})
 	if err != nil {
-		return err
+		logger.Log.Warn().Err(err).Str("product_uuid", d.UUID).Msg("Failed to fetch stock from inventory service, returning fallback stock")
+		return nil
 	}
 	d.Stock = resAny.(int32)
 	return nil
@@ -463,12 +470,30 @@ func (s *catalogService) enrichStockForDTOs(ctx context.Context, dtos []dto.Prod
 	missingUUIDs := make([]string, 0, len(uuids))
 
 	if s.cache != nil {
-		for _, u := range uuids {
-			var qty int32
-			if err := s.cache.Get("catalog:stock:"+u, &qty); err == nil {
-				stockMap[u] = qty
-			} else {
+		if batchCache, ok := s.cache.(cache.BatchCache); ok {
+			keys := make([]string, len(uuids))
+			for i, u := range uuids {
+				keys[i] = "catalog:stock:" + u
+			}
+			hits, _ := batchCache.MGet(keys)
+			for i, u := range uuids {
+				if raw, found := hits[keys[i]]; found {
+					var qty int32
+					if err := json.Unmarshal(raw, &qty); err == nil {
+						stockMap[u] = qty
+						continue
+					}
+				}
 				missingUUIDs = append(missingUUIDs, u)
+			}
+		} else {
+			for _, u := range uuids {
+				var qty int32
+				if err := s.cache.Get("catalog:stock:"+u, &qty); err == nil {
+					stockMap[u] = qty
+				} else {
+					missingUUIDs = append(missingUUIDs, u)
+				}
 			}
 		}
 	} else {
@@ -477,31 +502,41 @@ func (s *catalogService) enrichStockForDTOs(ctx context.Context, dtos []dto.Prod
 
 	if len(missingUUIDs) > 0 {
 		if s.inventoryClient == nil {
-			return nil, utils.NewError(utils.ErrCodeServiceUnavailable, "inventory service is unavailable")
-		}
-		sfKey := "stock:" + strings.Join(missingUUIDs, ",")
-		resAny, err, _ := s.sf.Do(sfKey, func() (any, error) {
-			stocks, err := s.inventoryClient.GetStock(ctx, missingUUIDs, nil)
-			if err != nil {
-				return nil, err
-			}
-			fetched := make(map[string]int32, len(missingUUIDs))
-			for _, st := range stocks {
-				fetched[st.ProductUUID] = st.Quantity
-			}
-			if s.cache != nil {
-				for _, u := range missingUUIDs {
-					_ = s.cache.Set("catalog:stock:"+u, fetched[u], stockCacheTTL)
+			logger.Log.Warn().Int("count", len(missingUUIDs)).Msg("Inventory client unavailable, returning fallback stocks")
+		} else {
+			sfKey := "stock:" + strings.Join(missingUUIDs, ",")
+			resAny, err, _ := s.sf.Do(sfKey, func() (any, error) {
+				fetchCtx, cancel := context.WithTimeout(context.Background(), stockFetchTimeout)
+				defer cancel()
+				stocks, err := s.inventoryClient.GetStock(fetchCtx, missingUUIDs, nil)
+				if err != nil {
+					return nil, err
 				}
-			}
-			return fetched, nil
-		})
-		if err != nil {
-			return nil, utils.WrapError(utils.ErrCodeServiceUnavailable, "failed to fetch stocks from inventory service", err)
-		}
-		if fetched, ok := resAny.(map[string]int32); ok {
-			for u, qty := range fetched {
-				stockMap[u] = qty
+				fetched := make(map[string]int32, len(missingUUIDs))
+				for _, st := range stocks {
+					fetched[st.ProductUUID] = st.Quantity
+				}
+				if s.cache != nil {
+					if batchCache, ok := s.cache.(cache.BatchCache); ok {
+						toCache := make(map[string]any, len(missingUUIDs))
+						for _, u := range missingUUIDs {
+							toCache["catalog:stock:"+u] = fetched[u]
+						}
+						_ = batchCache.MSet(toCache, stockCacheTTL)
+					} else {
+						for _, u := range missingUUIDs {
+							_ = s.cache.Set("catalog:stock:"+u, fetched[u], stockCacheTTL)
+						}
+					}
+				}
+				return fetched, nil
+			})
+			if err != nil {
+				logger.Log.Warn().Err(err).Int("count", len(missingUUIDs)).Msg("Failed to fetch stocks from inventory service, returning fallback stocks")
+			} else if fetched, ok := resAny.(map[string]int32); ok {
+				for u, qty := range fetched {
+					stockMap[u] = qty
+				}
 			}
 		}
 	}
@@ -1031,10 +1066,6 @@ func (s *catalogService) GetAllProducts(
 	}
 
 	fr := res.(fetchResult)
-	fr.products, err = s.enrichStockForDTOs(ctx, fr.products)
-	if err != nil {
-		return nil, 0, err
-	}
 	return fr.products, int32(fr.total), nil
 }
 

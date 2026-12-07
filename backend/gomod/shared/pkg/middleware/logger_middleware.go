@@ -7,6 +7,7 @@ import (
 	"goshop/shared/pkg/logger"
 	"io"
 	"net/url"
+	"os"
 	"strings"
 	"time"
 
@@ -25,10 +26,44 @@ func (w *CustomResponseWriter) Write(data []byte) (n int, err error) {
 }
 
 func LoggerMiddleware(httpLogger *zerolog.Logger) gin.HandlerFunc {
+	// In production, skip buffering and JSON-unmarshaling request/response bodies
+	// on every request: copying 50-100 KB product list payloads into bytes.Buffer
+	// and unmarshaling them burns CPU/GC under load. Set LOG_HTTP_BODIES=true to
+	// opt back into verbose body logging when debugging.
+	captureBodies := !strings.EqualFold(os.Getenv("APP_ENV"), "production") ||
+		strings.EqualFold(os.Getenv("LOG_HTTP_BODIES"), "true")
 
 	return func(ctx *gin.Context) {
-
 		start := time.Now()
+		if !captureBodies {
+			ctx.Next()
+
+			duration := time.Since(start)
+			statusCode := ctx.Writer.Status()
+
+			logEvent := httpLogger.Info()
+			if statusCode >= 500 {
+				logEvent = httpLogger.Error()
+			} else if statusCode >= 400 {
+				logEvent = httpLogger.Warn()
+			}
+
+			logEvent.
+				Str("trace_id", logger.GetTraceId(ctx.Request.Context())).
+				Str("method", ctx.Request.Method).
+				Str("path", ctx.Request.URL.Path).
+				Str("query", ctx.Request.URL.RawQuery).
+				Str("ip", ctx.ClientIP()).
+				Str("user_agent", ctx.Request.UserAgent()).
+				Str("host", ctx.Request.Host).
+				Int64("content_length", ctx.Request.ContentLength).
+				Int("response_bytes", ctx.Writer.Size()).
+				Int("status_code", statusCode).
+				Int64("duration_ms", duration.Milliseconds()).
+				Msg("HTTP Request Log")
+			return
+		}
+
 		contentType := ctx.GetHeader("Content-Type")
 		requestBody := make(map[string]any)
 		var formFiles []map[string]any

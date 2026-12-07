@@ -42,6 +42,7 @@ func (h *BannerHandler) GetActiveBanners(ctx *gin.Context) {
 		return
 	}
 
+	ctx.Header("Cache-Control", "public, max-age=30, s-maxage=60, stale-while-revalidate=120")
 	utils.ResponseSuccess(ctx, http.StatusOK, "Active banners retrieved successfully", banners)
 }
 

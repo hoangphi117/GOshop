@@ -109,11 +109,10 @@ sequenceDiagram
     ORD->>CPN: gRPC ApplyCoupon
     Note over ORD: 4 PERSIST_ORDER (single tx)
     ORD->>DB: INSERT order + items + outbox row
-    Note over ORD: 5 CLEAR_CART
-    ORD->>CART: gRPC remove purchased items
     ORD->>DB: saga = CONFIRMED
     ORD-->>SF: 201 order
     DB->>KF: outbox worker publishes order.created
+    KF->>CART: order.created → remove purchased items
     KF->>AN: order.created → projection
     SF->>GW: POST /api/v1/payments/intent (online)
     GW->>PAY: order UUID + provider
@@ -136,7 +135,7 @@ sequenceDiagram
 | 4 | `RESERVE_STOCK` | `inventory.ReserveStock` → `LockAndDeductStockWithRef` — deducts per product UUID and records a movement with `ref_type = "order"` and the order UUID, as one locked operation. |
 | 5 | `APPLY_COUPON` | `coupon.ApplyCoupon` → `LockAndApplyCoupon` — claims usage against the order UUID. Compensation releases usage instead of recomputing a discount. |
 | 6 | `PERSIST_ORDER` | One local transaction: order, items, tracking row and the **outbox event**. No window where an order exists without its `order.created`, or the reverse. |
-| 7 | `CLEAR_CART` → `CONFIRMED` | `cart.RemovePurchasedItems` runs last because an empty cart is not recoverable. A `CONFIRMED` saga is never compensated (`CompensateSaga` returns early). |
+| 7 | `CONFIRMED` → async `cart` cleanup | A `CONFIRMED` saga is never compensated (`CompensateSaga` returns early). The `cart` service consumes `order.created` from Kafka (`OrderCreatedConsumer`) to remove purchased items asynchronously off the checkout critical path. |
 
 ### 8. Payment is a separate lifecycle, not part of the saga
 

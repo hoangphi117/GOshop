@@ -91,3 +91,22 @@ func TestMatchPattern(t *testing.T) {
 	assert.True(t, matchPattern("exact", "exact"))
 	assert.False(t, matchPattern("exact", "other"))
 }
+
+func TestMemoryCache_BatchMSetAndMGet(t *testing.T) {
+	cacheSvc := NewRedisCacheService(nil)
+	batch, ok := cacheSvc.(BatchCache)
+	require.True(t, ok, "redisCacheService must implement BatchCache")
+
+	err := batch.MSet(map[string]any{
+		"catalog:stock:u1": int32(10),
+		"catalog:stock:u2": int32(25),
+	}, 15*time.Second)
+	require.NoError(t, err)
+
+	hits, err := batch.MGet([]string{"catalog:stock:u1", "catalog:stock:u2", "catalog:stock:missing"})
+	require.NoError(t, err)
+	assert.Equal(t, []byte("10"), hits["catalog:stock:u1"])
+	assert.Equal(t, []byte("25"), hits["catalog:stock:u2"])
+	_, hasMissing := hits["catalog:stock:missing"]
+	assert.False(t, hasMissing)
+}
