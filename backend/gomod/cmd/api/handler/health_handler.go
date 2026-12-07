@@ -148,7 +148,11 @@ func (h *HealthHandler) checkDependencies(c *gin.Context, alertOnFailure bool) {
 	if h.skip["storage"] {
 		services["storage"] = "skipped"
 	} else if h.storageService != nil {
-		if !h.storageService.IsHealthy(ctx) {
+		// Give Storage its own bounded context so a slow broker check (8s dial
+		// timeout) cannot expire the shared ctx before Storage is probed.
+		storageCtx, storageCancel := context.WithTimeout(c.Request.Context(), 4*time.Second)
+		defer storageCancel()
+		if !h.storageService.IsHealthy(storageCtx) {
 			services["storage"] = "down"
 			isHealthy = false
 			errorDetails = append(errorDetails, "Storage: healthcheck failed")
