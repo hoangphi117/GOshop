@@ -674,6 +674,33 @@ def service_paths() -> dict:
     paths.update(assistant_paths())
     paths.update(flash_sale_paths())
     paths["/api/v1/products/search"] = search_override()
+    paths["/categories/tree"] = {
+        "get": {
+            "description": "Retrieve nested category tree",
+            "produces": ["application/json"],
+            "tags": ["Categories"],
+            "summary": "Get category tree",
+            "responses": {
+                "200": {
+                    "description": "OK",
+                    "schema": {
+                        "allOf": [
+                            {"$ref": "#/definitions/goshop_internal_utils.APIResponse"},
+                            {
+                                "type": "object",
+                                "properties": {
+                                    "data": {
+                                        "type": "array",
+                                        "items": {"$ref": "#/definitions/dto.CategoryDTO"},
+                                    }
+                                },
+                            },
+                        ]
+                    },
+                }
+            },
+        }
+    }
     return paths
 
 

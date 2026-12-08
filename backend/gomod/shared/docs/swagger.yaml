@@ -6904,6 +6904,26 @@ paths:
       summary: Get all categories
       tags:
       - Categories
+  /categories/tree:
+    get:
+      description: Retrieve nested category tree
+      produces:
+      - application/json
+      responses:
+        '200':
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/goshop_internal_utils.APIResponse'
+            - properties:
+                data:
+                  items:
+                    $ref: '#/definitions/dto.CategoryDTO'
+                  type: array
+              type: object
+      summary: Get category tree
+      tags:
+      - Categories
   /categories/{uuid}:
     get:
       description: Retrieve a single category by its UUID

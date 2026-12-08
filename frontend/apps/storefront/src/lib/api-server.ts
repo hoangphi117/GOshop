@@ -615,3 +615,59 @@ export async function getProductReviewSummary(
   return res?.data || null
 }
 
+export interface ActiveFlashSaleItem {
+  product_uuid: string
+  variant_uuid?: string | null
+  product_name: string
+  slug: string
+  image_url?: string
+  original_price: number
+  sale_price: number
+  quota: number
+  sold_count: number
+  remaining: number
+  per_user_limit: number
+}
+
+export interface ActiveFlashSale {
+  uuid: string
+  title: string
+  starts_at: string
+  ends_at: string
+  server_time: string
+  items: ActiveFlashSaleItem[]
+}
+
+export async function getActiveFlashSale(): Promise<ActiveFlashSale | null> {
+  const res = await fetchServer<ApiResponse<ActiveFlashSale | null>>(
+    '/flash-sales/active',
+    {
+      revalidate: 5,
+    }
+  )
+  return res?.data ?? null
+}
+
+export function findFlashSaleItem(
+  campaign: ActiveFlashSale | null | undefined,
+  productUuid: string,
+  variantUuid?: string | null
+): ActiveFlashSaleItem | null {
+  if (!campaign || !Array.isArray(campaign.items) || campaign.items.length === 0) {
+    return null
+  }
+  if (variantUuid) {
+    const exact = campaign.items.find(
+      (item) =>
+        item.product_uuid === productUuid && item.variant_uuid === variantUuid
+    )
+    if (exact) return exact
+  }
+  return (
+    campaign.items.find(
+      (item) => item.product_uuid === productUuid && !item.variant_uuid
+    ) ?? null
+  )
+}
+
+

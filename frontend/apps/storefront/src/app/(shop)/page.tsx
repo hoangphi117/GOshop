@@ -2,6 +2,7 @@ import React from "react";
 import Link from "next/link";
 import { cookies } from "next/headers";
 import {
+  getActiveFlashSale,
   getBanners,
   getMainCategories,
   getProducts,
@@ -26,25 +27,27 @@ export default async function HomePage() {
   const anonId = (await cookies()).get("goshop_anon_id")?.value;
 
   // Fetch real data concurrently from Go backend
-  const [banners, subBanners, categories, productsResponse, initialShelf, bestSellersShelf] =
-    await Promise.all([
-      getBanners("home_main"),
-      getBanners("home_sub"),
-      getMainCategories(),
-      getProducts({ limit: 24 }),
-      getRecommendations(12, anonId, "trending"),
-      getBestSellers(12),
-    ]);
+  const [
+    banners,
+    subBanners,
+    categories,
+    productsResponse,
+    initialShelf,
+    bestSellersShelf,
+    activeFlashSale,
+  ] = await Promise.all([
+    getBanners("home_main"),
+    getBanners("home_sub"),
+    getMainCategories(),
+    getProducts({ limit: 24 }),
+    getRecommendations(12, anonId, "trending"),
+    getBestSellers(12),
+    getActiveFlashSale(),
+  ]);
   // Popup is a separate slot; a missing promo must not delay the shelf above.
   const popupBanners = await getBanners("home_popup");
 
-  const initialProducts: Product[] = productsResponse?.products || [];
-
-  // Top 4 products for flash deals
-  const dealProducts = initialProducts.slice(0, 4);
-  // Catalog products
-  const catalogProducts =
-    initialProducts.length > 4 ? initialProducts.slice(4) : initialProducts;
+  const catalogProducts: Product[] = productsResponse?.products || [];
 
   return (
     <div className="flex flex-col min-h-screen bg-[#F8FAFC]">
@@ -54,8 +57,8 @@ export default async function HomePage() {
       {/* 1. Hero Showcase Section */}
       <HeroBanner banners={banners} subBanners={subBanners} />
 
-      {/* 2. Flash Sale Countdown & Real Deals Ticker */}
-      <FlashDeals products={dealProducts} />
+      {/* 2. Active Flash Sale Campaign (renders nothing when no campaign is active) */}
+      <FlashDeals campaign={activeFlashSale} />
 
       {/* 3. Curated Department Grid (4 Columns) */}
       <CategoryShowcase categories={categories} />
