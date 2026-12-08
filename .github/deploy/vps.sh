@@ -28,6 +28,14 @@ cd backend
 # REDIS_PASSWORD is missing` on a host whose .env was perfectly fine.
 COMPOSE_ARGS=(--env-file .env -f "$COMPOSE")
 
+set_image() { # $1=key $2=value
+  if grep -q "^$1=" .env; then
+    sed -i "s|^$1=.*|$1=$2|" .env
+  else
+    printf '%s=%s\n' "$1" "$2" >>.env
+  fi
+}
+
 # Rollback target: the image the running container is on right now.
 PREV_FILE="${HOME}/.goshop_prev_deploy"
 if [ "${1:-}" = "--rollback" ]; then
@@ -50,14 +58,6 @@ if [ -n "$PREVIOUS" ]; then
   printf 'PREV_BACKEND=%q\nPREV_EMBEDDER=%q\n' "$PREVIOUS" "$PREV_EMBEDDER" > "$PREV_FILE"
 fi
 
-set_image() { # $1=key $2=value
-  if grep -q "^$1=" .env; then
-    sed -i "s|^$1=.*|$1=$2|" .env
-  else
-    printf '%s=%s\n' "$1" "$2" >>.env
-  fi
-}
-
 set_image GOSHOP_BACKEND_IMAGE "$REGISTRY/backend:$IMAGE_TAG"
 set_image GOSHOP_EMBEDDER_IMAGE "$REGISTRY/embedder:$IMAGE_TAG"
 
@@ -79,6 +79,8 @@ for _ in $(seq 1 84); do
     if docker exec goshop-backend wget -qO- http://127.0.0.1:8080/healthz >/dev/null 2>&1; then
       echo "Live HTTP /healthz probe passed successfully"
     fi
+    # Restart Caddy so it drops stale upstream connections to the old backend IP.
+    docker compose "${COMPOSE_ARGS[@]}" restart caddy >/dev/null 2>&1 || true
     docker image prune -f --filter "until=168h" >/dev/null 2>&1 || true
     exit 0
     ;;
