@@ -269,6 +269,7 @@ export default function RegisterPage() {
             "X-API-KEY": API_KEY,
             "X-Client-App": "storefront",
           },
+          credentials: "include",
           body: JSON.stringify({
             email: email.trim(),
             otp,
