@@ -346,17 +346,6 @@ func (s *orderLifecycleService) validateOrderCancellation(user *OrderCustomer, o
 	return nil
 }
 
-func toRestoreItems(orderItems []sqlc.GetOrderItemsByOrderIDRow) []RestoreItem {
-	items := make([]RestoreItem, len(orderItems))
-	for i, item := range orderItems {
-		items[i] = RestoreItem{
-			ProductID: item.OrderItemProductID,
-			Quantity:  item.OrderItemQuantity,
-		}
-	}
-	return items
-}
-
 func toOrderCancelledItems(orderItems []sqlc.GetOrderItemsByOrderIDRow) []events.OrderCancelledItem {
 	items := make([]events.OrderCancelledItem, len(orderItems))
 	for i, item := range orderItems {
