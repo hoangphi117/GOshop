@@ -14,7 +14,7 @@ import (
 const addOrUpdateCartItem = `-- name: AddOrUpdateCartItem :one
 INSERT INTO cart_items (cart_id, product_uuid, product_id, quantity)
 VALUES ($1, $2, $3, $4)
-ON CONFLICT (cart_id, product_uuid)
+ON CONFLICT (cart_id, product_uuid) WHERE variant_uuid IS NULL
 DO UPDATE SET
     quantity = LEAST(cart_items.quantity + excluded.quantity, 99),
     product_id = COALESCE(excluded.product_id, cart_items.product_id),

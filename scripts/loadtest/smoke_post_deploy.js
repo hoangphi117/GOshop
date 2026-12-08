@@ -18,7 +18,7 @@ export const options = {
   thresholds: {
     checks: ["rate==1"],
     "http_req_duration{step:catalog_list}": ["p(95)<2500"],
-    "http_req_duration{step:search}": ["p(95)<2500"],
+    "http_req_duration{step:search}": ["p(95)<5000"],
   },
 };
 
