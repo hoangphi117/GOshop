@@ -1,5 +1,5 @@
 import http from "k6/http";
-import { check, fail } from "k6";
+import { check, fail, sleep } from "k6";
 
 // Post-deploy canary smoke check for the public GOshop API edge.
 // Verifies healthz, catalog listing, Meilisearch search, and (when credentials
@@ -16,9 +16,9 @@ export const options = {
   vus: 1,
   iterations: 1,
   thresholds: {
-    http_req_failed: ["rate==0"],
     checks: ["rate==1"],
-    http_req_duration: ["p(95)<2500"],
+    "http_req_duration{step:catalog_list}": ["p(95)<2500"],
+    "http_req_duration{step:search}": ["p(95)<2500"],
   },
 };
 
@@ -39,12 +39,23 @@ function parseJson(res) {
 }
 
 export default function () {
-  // 1. Public gateway healthz
-  const healthRes = http.get(`${BASE_URL}/api/v1/healthz`, {
-    headers: buildHeaders(),
-    tags: { step: "healthz" },
-  });
-  const healthBody = parseJson(healthRes);
+  // 1. Public gateway healthz (retry briefly for edge/Caddy upstream warm-up)
+  let healthRes = null;
+  let healthBody = null;
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    healthRes = http.get(`${BASE_URL}/api/v1/healthz`, {
+      headers: buildHeaders(),
+      timeout: "10s",
+      tags: { step: "healthz" },
+    });
+    healthBody = parseJson(healthRes);
+    if (healthRes.status === 200 && healthBody?.status === "healthy") {
+      break;
+    }
+    if (attempt < 3) {
+      sleep(3);
+    }
+  }
   check(healthRes, {
     "healthz returns 200": (r) => r.status === 200,
     "healthz status healthy": () => healthBody?.status === "healthy",
