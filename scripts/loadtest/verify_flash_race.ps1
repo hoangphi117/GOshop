@@ -3,8 +3,8 @@ param(
     [string]$RedisContainer = "goshop-redis",
     [string]$PostgresContainer = "goshop-postgres",
     [string]$PostgresUser = "postgres",
-    [string]$OrderDb = "order",
-    [string]$CatalogDb = "catalog",
+    [string]$OrderDb = "shopping_order",
+    [string]$CatalogDb = "shopping_catalog",
     [int]$CancelCount = 3,
     [int]$ConsumerWaitSeconds = 15
 )

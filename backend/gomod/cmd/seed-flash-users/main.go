@@ -9,6 +9,7 @@ import (
 	"io"
 	"math"
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -19,6 +20,7 @@ import (
 	"github.com/joho/godotenv"
 
 	"goshop/shared/pkg/auth"
+	"goshop/shared/pkg/utils"
 )
 
 type seededUser struct {
@@ -68,29 +70,15 @@ func main() {
 		fatalf("quota (%d) must be between 1 and count-1 (%d)", *quota, *userCount-1)
 	}
 	if *identityDSN == "" {
-		fatalf("IDENTITY_CONNECTION_STRING (or -identity-dsn) is required")
+		*identityDSN = resolveIdentityDSN()
 	}
 
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
 
-	// Ensure JWT keys resolve cleanly even when run from backend/gomod/cmd.
-	if os.Getenv("JWT_PRIVATE_KEY") == "" {
-		for _, p := range []string{"../../../certs/jwt_private.pem", "../../certs/jwt_private.pem", "certs/jwt_private.pem"} {
-			if _, err := os.Stat(p); err == nil {
-				_ = os.Setenv("JWT_PRIVATE_KEY", p)
-				break
-			}
-		}
-	}
-	if os.Getenv("JWT_PUBLIC_KEY") == "" {
-		for _, p := range []string{"../../../certs/jwt_public.pem", "../../certs/jwt_public.pem", "certs/jwt_public.pem"} {
-			if _, err := os.Stat(p); err == nil {
-				_ = os.Setenv("JWT_PUBLIC_KEY", p)
-				break
-			}
-		}
-	}
+	// Ensure JWT keys resolve cleanly on the host even if backend/.env carries container paths.
+	ensureHostKeyEnv("JWT_PRIVATE_KEY", []string{"../../certs/jwt_private.pem", "../../../certs/jwt_private.pem", "certs/jwt_private.pem"})
+	ensureHostKeyEnv("JWT_PUBLIC_KEY", []string{"../../certs/jwt_public.pem", "../../../certs/jwt_public.pem", "certs/jwt_public.pem"})
 
 	jwtSvc := auth.NewJWTService(nil)
 
@@ -351,4 +339,38 @@ func createActiveCampaign(
 func fatalf(format string, args ...any) {
 	fmt.Fprintf(os.Stderr, "seed-flash-users: "+format+"\n", args...)
 	os.Exit(1)
+}
+
+func resolveIdentityDSN() string {
+	if raw := strings.TrimSpace(os.Getenv("DB_IDENTITY_URL")); raw != "" {
+		return raw
+	}
+	host := utils.GetEnv("IDENTITY_DB_HOST", utils.GetEnv("DB_IDENTITY_HOST", utils.GetEnv("DB_HOST", "localhost")))
+	// Container hostnames like "postgres" do not resolve on the host OS.
+	if host == "postgres" {
+		host = "localhost"
+	}
+	port := utils.GetEnv("IDENTITY_DB_PORT", utils.GetEnv("DB_IDENTITY_PORT", utils.GetEnv("DB_PORT", "5432")))
+	user := utils.GetEnv("IDENTITY_DB_USER", utils.GetEnv("DB_IDENTITY_USER", utils.GetEnv("DB_USER", "postgres")))
+	password := utils.GetEnv("IDENTITY_DB_PASSWORD", utils.GetEnv("DB_IDENTITY_PASSWORD", os.Getenv("DB_PASSWORD")))
+	dbName := utils.GetEnv("IDENTITY_DB_NAME", utils.GetEnv("DB_IDENTITY_NAME", "shopping_identity"))
+	sslMode := utils.GetEnv("IDENTITY_DB_SSL_MODE", utils.GetEnv("DB_IDENTITY_SSL_MODE", utils.GetEnv("DB_SSL_MODE", "disable")))
+
+	return fmt.Sprintf("postgres://%s:%s@%s:%s/%s?sslmode=%s",
+		url.QueryEscape(user), url.QueryEscape(password), host, port, dbName, sslMode)
+}
+
+func ensureHostKeyEnv(envName string, candidates []string) {
+	curr := strings.TrimSpace(os.Getenv(envName))
+	if curr != "" {
+		if _, err := os.Stat(curr); err == nil {
+			return
+		}
+	}
+	for _, p := range candidates {
+		if _, err := os.Stat(p); err == nil {
+			_ = os.Setenv(envName, p)
+			return
+		}
+	}
 }

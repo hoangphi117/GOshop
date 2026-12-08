@@ -86,6 +86,7 @@ export default function (data) {
     shipping_name: `Flash Buyer ${__VU}`,
     shipping_phone: "0900000000",
     shipping_address: "123 Flash Race Street, District 1, Ho Chi Minh City",
+    shipping_fee: 30000,
     district_id: bundle.district_id || 1442,
     ward_code: bundle.ward_code || "21211",
     shipping_provider: "ghn",
