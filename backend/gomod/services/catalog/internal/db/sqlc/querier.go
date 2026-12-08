@@ -61,6 +61,32 @@ type Querier interface {
 	DeleteVariant(ctx context.Context, variantUuid uuid.UUID) (ProductVariant, error)
 	GetVariantsByUUIDs(ctx context.Context, uuids []uuid.UUID) ([]ProductVariant, error)
 	CountVariantsByProductID(ctx context.Context, productID int32) (int64, error)
+
+	// =============================================================================
+	// FLASH SALES
+	// =============================================================================
+	CreateFlashSale(ctx context.Context, arg CreateFlashSaleParams) (FlashSale, error)
+	GetFlashSaleByUUID(ctx context.Context, saleUUID uuid.UUID) (FlashSale, error)
+	GetFlashSaleByID(ctx context.Context, id int32) (FlashSale, error)
+	GetActiveFlashSale(ctx context.Context) (FlashSale, error)
+	ListFlashSales(ctx context.Context, arg ListFlashSalesParams) ([]FlashSale, error)
+	CountFlashSales(ctx context.Context, status string) (int64, error)
+	UpdateFlashSale(ctx context.Context, arg UpdateFlashSaleParams) (FlashSale, error)
+	UpdateFlashSaleStatus(ctx context.Context, arg UpdateFlashSaleStatusParams) (FlashSale, error)
+	DeleteFlashSale(ctx context.Context, saleUUID uuid.UUID) (int64, error)
+	TransitionScheduledToActive(ctx context.Context) ([]FlashSale, error)
+	TransitionActiveToEnded(ctx context.Context) ([]FlashSale, error)
+	ListFlashSalesReadyForPurge(ctx context.Context, limit int32) ([]FlashSale, error)
+	CreateFlashSaleItem(ctx context.Context, arg CreateFlashSaleItemParams) (FlashSaleItem, error)
+	ListFlashSaleItemsBySaleID(ctx context.Context, flashSaleID int32) ([]FlashSaleItem, error)
+	DeleteFlashSaleItemsBySaleID(ctx context.Context, flashSaleID int32) error
+	FindOverlappingFlashSaleItems(ctx context.Context, arg FindOverlappingFlashSaleItemsParams) ([]FlashSaleItem, error)
+	CountFlashSaleSalesBySaleID(ctx context.Context, flashSaleID int32) (int64, error)
+	InsertFlashSaleSaleSold(ctx context.Context, arg InsertFlashSaleSaleSoldParams) (FlashSaleSale, error)
+	ReleaseFlashSaleSale(ctx context.Context, arg ReleaseFlashSaleSaleParams) (FlashSaleSale, error)
+	IncrementFlashSaleItemSoldCount(ctx context.Context, arg AdjustFlashSaleItemSoldCountParams) error
+	DecrementFlashSaleItemSoldCount(ctx context.Context, arg AdjustFlashSaleItemSoldCountParams) error
+	ListFlashSaleItemSoldSumsBySaleID(ctx context.Context, flashSaleID int32) ([]FlashSaleItem, error)
 }
 
 var _ Querier = (*Queries)(nil)
