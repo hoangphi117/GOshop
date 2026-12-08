@@ -977,7 +977,7 @@ function MyOrdersPageContent() {
 
   if (loading) {
     return (
-      <div className="p-10 rounded-md bg-white border border-[#E2E8F0] flex items-center justify-center min-h-[360px]">
+      <div className="p-10 rounded-md bg-white border border-[#E2E8F0] flex items-center justify-center min-h-[760px]">
         <div className="w-8 h-8 rounded-md border-2 border-[#007D9C] border-t-transparent animate-spin" />
       </div>
     );
@@ -1942,6 +1942,7 @@ function MyOrdersPageContent() {
             <div className="flex items-center gap-1.5 pl-2 border-l border-[#E2E8F0]">
               <span className="text-[#64748B]">Show:</span>
               <select
+                aria-label="Orders per page"
                 value={pageSize}
                 onChange={(e) => {
                   setPageSize(Number(e.target.value));

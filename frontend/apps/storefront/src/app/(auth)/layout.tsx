@@ -20,8 +20,8 @@ export default function AuthLayout({
               <Image
                 src="/main_logo.png"
                 alt="GOshop"
-                width={200}
-                height={70}
+                width={300}
+                height={200}
                 priority
                 className="h-9 sm:h-13 w-auto object-contain"
               />
