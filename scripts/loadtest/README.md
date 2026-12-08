@@ -20,3 +20,28 @@ Bộ kịch bản kiểm thử hiệu năng và sức tải hệ thống chạy 
    ```bash
    make prod
    ```
+
+---
+
+## Flash Sale 500-VU Race-Condition Proof
+
+Proves zero oversell under 500 concurrent distinct buyers competing for 10 flash-sale slots (`201 == 10`, `409 == 490`, `5xx == 0`, `429 == 0`), plus idempotent Redis/Postgres release on order cancellation.
+
+1. **Start dev stack with load-test rate limits** (env-only override, never a bypass header):
+   ```powershell
+   docker compose -f docker-compose.dev.yml -f docker-compose.loadtest.yml up -d api order catalog identity inventory
+   ```
+2. **Seed 500 users + active flash sale (`quota = 10`, `per_user_limit = 1`)**:
+   ```powershell
+   .\scripts\loadtest\seed_flash_users.ps1
+   ```
+   Exports git-ignored tokens to `scripts/loadtest/.tokens.json`.
+3. **Run the 500-VU start-barrier race**:
+   ```powershell
+   k6 run scripts/loadtest/flash_sale_race.js
+   ```
+4. **Verify Redis stock, Postgres `order_items` / `sold_count`, and idempotent cancellation**:
+   ```powershell
+   .\scripts\loadtest\verify_flash_race.ps1
+   ```
+
