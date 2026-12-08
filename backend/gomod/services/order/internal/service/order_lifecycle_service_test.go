@@ -236,7 +236,7 @@ func TestOrderLifecycleService(t *testing.T) {
 		require.NoError(t, err)
 		require.NotNil(t, res)
 		assert.Equal(t, "Cancelled", res.Status)
-		assert.True(t, stockRestored, "Stock must be restored on cancellation")
+		assert.False(t, stockRestored, "Synchronous gRPC restore must not run; inventory order.cancelled consumer owns post-order restores")
 		assert.True(t, outboxEventPublished, "Outbox event order.cancelled must be recorded")
 	})
 }

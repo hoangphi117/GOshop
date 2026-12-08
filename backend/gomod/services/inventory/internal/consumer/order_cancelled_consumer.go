@@ -46,6 +46,9 @@ func (c *OrderCancelledConsumer) Apply(ctx context.Context, body []byte) error {
 	if refID == "" {
 		return fmt.Errorf("order.cancelled event carries neither order_uuid nor order_number")
 	}
+	if event.OrderUUID != "" && event.OrderNumber != "" && event.OrderNumber != event.OrderUUID {
+		ctx = inventoryservice.WithLegacyRestoreRefID(ctx, event.OrderNumber)
+	}
 
 	items := make([]inventorydto.RestoreItem, 0, len(event.Items))
 	for _, item := range event.Items {

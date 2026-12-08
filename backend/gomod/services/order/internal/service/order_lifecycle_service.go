@@ -215,12 +215,7 @@ func (s *orderLifecycleService) CancelOrder(ctx context.Context, userUUID uuid.U
 		}
 		cancelledOrder = updatedOrder
 
-		// 4.2. Hoàn tồn kho qua StockPort
-		if err := s.stockPort.RestoreStockWithRef(txCtx, toRestoreItems(orderItems), orderRow.OrderNumber, "order_cancel", &user.UserID, reason); err != nil {
-			return utils.WrapError(utils.ErrCodeInternal, "failed to restore product stock", err)
-		}
-
-		// 4.3. Ghi nhận Tracking Event
+		// 4.2. Ghi nhận Tracking Event (stock restoration is owned by inventory's order.cancelled consumer)
 		if err := s.recordCancellationTracking(txCtx, tx, user, orderRow, reason); err != nil {
 			return err
 		}
@@ -293,14 +288,7 @@ func (s *orderLifecycleService) CancelExpiredOrder(ctx context.Context, orderUUI
 			return utils.WrapError(utils.ErrCodeInternal, "failed to cancel order", err)
 		}
 
-		// 2. Restore inventory if stockPort is available
-		if s.stockPort != nil && len(orderItems) > 0 {
-			if err := s.stockPort.RestoreStockWithRef(txCtx, toRestoreItems(orderItems), orderRow.OrderNumber, "order_cancel", nil, &cancelReason); err != nil {
-				return utils.WrapError(utils.ErrCodeInternal, "failed to restore product stock", err)
-			}
-		}
-
-		// 3. Record tracking event
+		// 2. Record tracking event (stock restoration is owned by inventory's order.cancelled consumer)
 		if s.trackingStore != nil {
 			note := "Order was automatically cancelled due to payment expiration (15 minutes timeout)."
 			_, err = s.trackingStore.InsertEvent(txCtx, tx, sqlc.InsertTrackingEventParams{
@@ -356,17 +344,6 @@ func (s *orderLifecycleService) validateOrderCancellation(user *OrderCustomer, o
 	}
 
 	return nil
-}
-
-func toRestoreItems(orderItems []sqlc.GetOrderItemsByOrderIDRow) []RestoreItem {
-	items := make([]RestoreItem, len(orderItems))
-	for i, item := range orderItems {
-		items[i] = RestoreItem{
-			ProductID: item.OrderItemProductID,
-			Quantity:  item.OrderItemQuantity,
-		}
-	}
-	return items
 }
 
 func toOrderCancelledItems(orderItems []sqlc.GetOrderItemsByOrderIDRow) []events.OrderCancelledItem {

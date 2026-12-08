@@ -53,6 +53,27 @@ func NewInventoryService(repo repository.InventoryRepository, dbPool TxBeginner,
 	}
 }
 
+type legacyRestoreRefKey struct{}
+
+// WithLegacyRestoreRefID attaches a fallback reference ID (e.g. legacy OrderNumber)
+// checked by RestoreStockWithRef when the primary refID (OrderUUID) has no deduction movement,
+// preventing premature zero-quantity tombstones on orders created before the saga switch.
+func WithLegacyRestoreRefID(ctx context.Context, legacyRefID string) context.Context {
+	if ctx == nil || legacyRefID == "" {
+		return ctx
+	}
+	return context.WithValue(ctx, legacyRestoreRefKey{}, legacyRefID)
+}
+
+// LegacyRestoreRefIDFromContext extracts an optional fallback reference ID from ctx.
+func LegacyRestoreRefIDFromContext(ctx context.Context) string {
+	if ctx == nil {
+		return ""
+	}
+	v, _ := ctx.Value(legacyRestoreRefKey{}).(string)
+	return v
+}
+
 func toPgUUID(u *uuid.UUID) pgtype.UUID {
 	if u == nil || *u == uuid.Nil {
 		return pgtype.UUID{Valid: false}
@@ -303,6 +324,8 @@ func (s *inventoryService) RestoreStockWithRef(
 		_ = tx.Rollback(ctx)
 	}()
 
+	legacyRefID := LegacyRestoreRefIDFromContext(ctx)
+
 	// 1. Process items with ProductUUID
 	for pUUIDStr, qty := range consolidatedUUIDMap {
 		parsedUUID, err := uuid.Parse(pUUIDStr)
@@ -310,18 +333,42 @@ func (s *inventoryService) RestoreStockWithRef(
 			continue
 		}
 
-		// Idempotency check
+		// Idempotency check (primary ref, tombstone ref_type, and legacy fallback ref)
 		if refID != "" && refType != "" {
 			existing, err := s.repo.GetMovementByRefAndProductUUID(ctx, refType, refID, parsedUUID)
 			if err == nil && existing.MovementID > 0 {
 				logger.Log.Info().Msgf("Idempotent restore hit for ref %s product %s", refID, pUUIDStr)
 				continue
 			}
+			if refType != "order_cancelled" {
+				tombExisting, tErr := s.repo.GetMovementByRefAndProductUUID(ctx, "order_cancelled", refID, parsedUUID)
+				if tErr == nil && tombExisting.MovementID > 0 {
+					logger.Log.Info().Msgf("Idempotent tombstone hit for ref %s product %s", refID, pUUIDStr)
+					continue
+				}
+			}
+			if legacyRefID != "" && legacyRefID != refID {
+				legExisting, lErr := s.repo.GetMovementByRefAndProductUUID(ctx, refType, legacyRefID, parsedUUID)
+				if lErr == nil && legExisting.MovementID > 0 {
+					logger.Log.Info().Msgf("Idempotent restore hit for legacy ref %s product %s", legacyRefID, pUUIDStr)
+					continue
+				}
+				if refType != "order_cancelled" {
+					legTomb, ltErr := s.repo.GetMovementByRefAndProductUUID(ctx, "order_cancelled", legacyRefID, parsedUUID)
+					if ltErr == nil && legTomb.MovementID > 0 {
+						logger.Log.Info().Msgf("Idempotent tombstone hit for legacy ref %s product %s", legacyRefID, pUUIDStr)
+						continue
+					}
+				}
+			}
 		}
 
 		// Verify prior deduction movement exists before restoring to prevent phantom stock inflation
 		if (refType == "order" || refType == "order_cancelled" || refType == "order_cancel") && refID != "" {
 			deducted, dErr := s.repo.GetMovementByRefAndProductUUID(ctx, "order", refID, parsedUUID)
+			if (dErr != nil || deducted.MovementID == 0) && legacyRefID != "" && legacyRefID != refID {
+				deducted, dErr = s.repo.GetMovementByRefAndProductUUID(ctx, "order", legacyRefID, parsedUUID)
+			}
 			if dErr != nil || deducted.MovementID == 0 {
 				logger.Log.Info().Msgf("No prior deduction found for ref %s product %s, recording cancellation tombstone", refID, pUUIDStr)
 				tombType := "order_cancelled"
@@ -375,17 +422,38 @@ func (s *inventoryService) RestoreStockWithRef(
 
 	// 2. Process items with ProductID
 	for pID, qty := range consolidatedIDMap {
-		// Idempotency check
+		// Idempotency check (primary ref, tombstone ref_type, and legacy fallback ref)
 		if refID != "" && refType != "" {
 			existing, err := s.repo.GetMovementByRefAndProductID(ctx, refType, refID, pID)
 			if err == nil && existing.MovementID > 0 {
 				continue
+			}
+			if refType != "order_cancelled" {
+				tombExisting, tErr := s.repo.GetMovementByRefAndProductID(ctx, "order_cancelled", refID, pID)
+				if tErr == nil && tombExisting.MovementID > 0 {
+					continue
+				}
+			}
+			if legacyRefID != "" && legacyRefID != refID {
+				legExisting, lErr := s.repo.GetMovementByRefAndProductID(ctx, refType, legacyRefID, pID)
+				if lErr == nil && legExisting.MovementID > 0 {
+					continue
+				}
+				if refType != "order_cancelled" {
+					legTomb, ltErr := s.repo.GetMovementByRefAndProductID(ctx, "order_cancelled", legacyRefID, pID)
+					if ltErr == nil && legTomb.MovementID > 0 {
+						continue
+					}
+				}
 			}
 		}
 
 		// Verify prior deduction movement exists before restoring to prevent phantom stock inflation
 		if (refType == "order" || refType == "order_cancelled" || refType == "order_cancel") && refID != "" {
 			deducted, dErr := s.repo.GetMovementByRefAndProductID(ctx, "order", refID, pID)
+			if (dErr != nil || deducted.MovementID == 0) && legacyRefID != "" && legacyRefID != refID {
+				deducted, dErr = s.repo.GetMovementByRefAndProductID(ctx, "order", legacyRefID, pID)
+			}
 			if dErr != nil || deducted.MovementID == 0 {
 				logger.Log.Info().Msgf("No prior deduction found for ref %s product ID %d, recording cancellation tombstone", refID, pID)
 				tombType := "order_cancelled"
