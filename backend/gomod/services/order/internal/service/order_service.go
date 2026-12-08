@@ -137,6 +137,13 @@ func (s *orderService) SetCheckoutService(cs OrderCheckoutService) {
 	}
 }
 
+// SetFlashSalePort wires the Redis Lua flash-sale engine into lifecycle cancellation paths.
+func (s *orderService) SetFlashSalePort(p OrderFlashSalePort) {
+	if ls, ok := s.lifecycleService.(interface{ SetFlashSalePort(OrderFlashSalePort) }); ok {
+		ls.SetFlashSalePort(p)
+	}
+}
+
 // ─── CustomerOrderService implementations ────────────────────────────────────
 
 func (s *orderService) CreateOrder(ctx context.Context, userUUID uuid.UUID, input v1dto.CreateOrderInput) (*v1dto.OrderDTO, error) {

@@ -1,5 +1,131 @@
 basePath: /api/v1
 definitions:
+  catalogdto.ActiveFlashSaleDTO:
+    properties:
+      ends_at:
+        format: date-time
+        type: string
+      items:
+        items:
+          $ref: '#/definitions/catalogdto.ActiveFlashSaleItemDTO'
+        type: array
+      server_time:
+        format: date-time
+        type: string
+      starts_at:
+        format: date-time
+        type: string
+      title:
+        type: string
+      uuid:
+        type: string
+    type: object
+  catalogdto.ActiveFlashSaleItemDTO:
+    properties:
+      image_url:
+        type: string
+      original_price:
+        type: number
+      per_user_limit:
+        type: integer
+      product_name:
+        type: string
+      product_uuid:
+        type: string
+      quota:
+        type: integer
+      remaining:
+        type: integer
+      sale_price:
+        type: number
+      slug:
+        type: string
+      sold_count:
+        type: integer
+      variant_uuid:
+        type: string
+    type: object
+  catalogdto.CreateFlashSaleInput:
+    properties:
+      ends_at:
+        format: date-time
+        type: string
+      items:
+        items:
+          $ref: '#/definitions/catalogdto.FlashSaleItemInput'
+        type: array
+      starts_at:
+        format: date-time
+        type: string
+      title:
+        type: string
+    required:
+    - title
+    - starts_at
+    - ends_at
+    - items
+    type: object
+  catalogdto.FlashSaleDTO:
+    properties:
+      created_at:
+        format: date-time
+        type: string
+      ends_at:
+        format: date-time
+        type: string
+      items:
+        items:
+          $ref: '#/definitions/catalogdto.ActiveFlashSaleItemDTO'
+        type: array
+      starts_at:
+        format: date-time
+        type: string
+      status:
+        type: string
+      title:
+        type: string
+      updated_at:
+        format: date-time
+        type: string
+      uuid:
+        type: string
+    type: object
+  catalogdto.FlashSaleItemInput:
+    properties:
+      per_user_limit:
+        type: integer
+      product_uuid:
+        type: string
+      quota:
+        type: integer
+      sale_price:
+        type: number
+      variant_uuid:
+        type: string
+    required:
+    - product_uuid
+    - sale_price
+    - quota
+    type: object
+  catalogdto.UpdateFlashSaleInput:
+    properties:
+      action:
+        enum:
+        - cancel
+        type: string
+      ends_at:
+        format: date-time
+        type: string
+      items:
+        items:
+          $ref: '#/definitions/catalogdto.FlashSaleItemInput'
+        type: array
+      starts_at:
+        format: date-time
+        type: string
+      title:
+        type: string
+    type: object
   dto.AddCartItemInput:
     properties:
       product_uuid:
@@ -1119,6 +1245,8 @@ definitions:
     type: object
   dto.OrderItemDTO:
     properties:
+      flash_sale_uuid:
+        type: string
       image_url:
         type: string
       price:
@@ -2133,6 +2261,8 @@ definitions:
     properties:
       age:
         type: integer
+      avatar_url:
+        type: string
       created_at:
         type: string
       email:
@@ -5406,6 +5536,162 @@ paths:
       summary: Get top selling products
       tags:
       - Admin - Analytics
+  /api/v1/admin/flash-sales:
+    get:
+      description: List flash sale campaigns with optional status filter.
+      parameters:
+      - enum:
+        - scheduled
+        - active
+        - ended
+        - cancelled
+        in: query
+        name: status
+        type: string
+      - default: 1
+        in: query
+        name: page
+        type: integer
+      - default: 20
+        in: query
+        name: limit
+        type: integer
+      produces:
+      - application/json
+      responses:
+        '200':
+          description: Paginated flash sales
+          schema:
+            allOf:
+            - $ref: '#/definitions/utils.APIResponse'
+            - properties:
+                data:
+                  items: &id001
+                    $ref: '#/definitions/catalogdto.FlashSaleDTO'
+                  type: array
+              type: object
+      security: &id002
+      - ApiKeyAuth: []
+      - BearerAuth: []
+      summary: List flash sales
+      tags:
+      - Admin - Flash Sales
+    post:
+      consumes:
+      - application/json
+      description: Create a scheduled or active flash sale campaign, validate inventory quota and schedule overlap, and pre-warm Redis.
+      parameters:
+      - in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/catalogdto.CreateFlashSaleInput'
+      produces:
+      - application/json
+      responses:
+        '201':
+          description: Flash sale created
+          schema:
+            allOf:
+            - $ref: '#/definitions/utils.APIResponse'
+            - properties:
+                data: *id001
+              type: object
+        '400':
+          description: Validation error
+          schema:
+            $ref: '#/definitions/utils.ErrorResponse'
+        '409':
+          description: Overlapping campaign
+          schema:
+            $ref: '#/definitions/utils.ErrorResponse'
+      security: *id002
+      summary: Create flash sale
+      tags:
+      - Admin - Flash Sales
+  /api/v1/admin/flash-sales/{uuid}:
+    delete:
+      description: Delete a scheduled flash sale with zero orders.
+      parameters:
+      - in: path
+        name: uuid
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        '200':
+          description: Flash sale deleted
+          schema:
+            $ref: '#/definitions/utils.APIResponse'
+        '409':
+          description: Campaign has orders or already started
+          schema:
+            $ref: '#/definitions/utils.ErrorResponse'
+      security: *id002
+      summary: Delete flash sale
+      tags:
+      - Admin - Flash Sales
+    patch:
+      consumes:
+      - application/json
+      description: Edit a scheduled flash sale or cancel any non-ended campaign.
+      parameters:
+      - in: path
+        name: uuid
+        required: true
+        type: string
+      - in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/catalogdto.UpdateFlashSaleInput'
+      produces:
+      - application/json
+      responses:
+        '200':
+          description: Flash sale updated
+          schema:
+            allOf:
+            - $ref: '#/definitions/utils.APIResponse'
+            - properties:
+                data: *id001
+              type: object
+        '409':
+          description: Campaign cannot be edited
+          schema:
+            $ref: '#/definitions/utils.ErrorResponse'
+      security: *id002
+      summary: Update or cancel flash sale
+      tags:
+      - Admin - Flash Sales
+  /api/v1/admin/flash-sales/{uuid}/resync:
+    post:
+      description: Rebuild Redis flash sale stock counters from the Postgres ledger.
+      parameters:
+      - in: path
+        name: uuid
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        '200':
+          description: Redis counters resynced
+          schema:
+            allOf:
+            - $ref: '#/definitions/utils.APIResponse'
+            - properties:
+                data: *id001
+              type: object
+        '409':
+          description: Campaign ended or cancelled
+          schema:
+            $ref: '#/definitions/utils.ErrorResponse'
+      security: *id002
+      summary: Resync flash sale Redis counters
+      tags:
+      - Admin - Flash Sales
   /api/v1/admin/products:
     post:
       consumes:
@@ -6098,6 +6384,24 @@ paths:
       summary: Reset password
       tags:
       - Auth
+  /api/v1/flash-sales/active:
+    get:
+      description: 'Return the currently active flash sale campaign and items with live remaining counts from Redis (Cache-Control: 5s).'
+      produces:
+      - application/json
+      responses:
+        '200':
+          description: Active flash sale campaign or null
+          schema:
+            allOf:
+            - $ref: '#/definitions/utils.APIResponse'
+            - properties:
+                data:
+                  $ref: '#/definitions/catalogdto.ActiveFlashSaleDTO'
+              type: object
+      summary: Get active flash sale
+      tags:
+      - Flash Sales
   /api/v1/products:
     get:
       consumes:
@@ -8515,3 +8819,7 @@ tags:
   name: Recommendations
 - description: LLM shopping assistant and its streaming variant
   name: Assistant
+- description: Public active flash sale campaigns and live remaining stock
+  name: Flash Sales
+- description: Admin management for flash sale campaigns and Redis resync
+  name: Admin - Flash Sales

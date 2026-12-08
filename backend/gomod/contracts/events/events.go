@@ -40,6 +40,7 @@ const (
 	QueueInventoryOrderEvents  = "inventory.order_events"
 	QueueInventoryReturnEvents = "inventory.return_events"
 	QueueCouponOrderEvents     = "coupon.order_events"
+	QueueCatalogOrderEvents    = "catalog.order_events"
 
 	// User Sync Queues (Inter-Service Eventual Consistency)
 	QueueUserCreated = "user.created"
@@ -179,13 +180,15 @@ type OrderCreatedEvent struct {
 }
 
 type OrderCreatedItem struct {
-	ItemUUID    string  `json:"item_uuid,omitempty"`
-	ProductID   int32   `json:"product_id"`
-	ProductUUID string  `json:"product_uuid,omitempty"`
-	ProductName string  `json:"product_name"`
-	Price       float64 `json:"price"`
-	Quantity    int32   `json:"quantity"`
-	Subtotal    float64 `json:"subtotal"`
+	ItemUUID      string  `json:"item_uuid,omitempty"`
+	ProductID     int32   `json:"product_id"`
+	ProductUUID   string  `json:"product_uuid,omitempty"`
+	VariantUUID   *string `json:"variant_uuid,omitempty"`
+	FlashSaleUUID *string `json:"flash_sale_uuid,omitempty"`
+	ProductName   string  `json:"product_name"`
+	Price         float64 `json:"price"`
+	Quantity      int32   `json:"quantity"`
+	Subtotal      float64 `json:"subtotal"`
 }
 
 // NewOrderCreatedEvent constructs a new OrderCreatedEvent.
@@ -224,9 +227,11 @@ func (e OrderCreatedEvent) WithOrderAmounts(discountAmount, shippingFee float64,
 
 // OrderCancelledItem details product item cancelled in an order.
 type OrderCancelledItem struct {
-	ProductID   int32  `json:"product_id"`
-	ProductUUID string `json:"product_uuid,omitempty"`
-	Quantity    int32  `json:"quantity"`
+	ProductID     int32   `json:"product_id"`
+	ProductUUID   string  `json:"product_uuid,omitempty"`
+	VariantUUID   *string `json:"variant_uuid,omitempty"`
+	FlashSaleUUID *string `json:"flash_sale_uuid,omitempty"`
+	Quantity      int32   `json:"quantity"`
 }
 
 // OrderCancelledEvent is published when an order is cancelled.

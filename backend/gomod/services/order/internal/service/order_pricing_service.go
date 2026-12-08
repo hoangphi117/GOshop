@@ -15,6 +15,7 @@ type ItemPriceInput struct {
 	ProductName string
 	Price       float64
 	Quantity    int32
+	IsFlashSale bool
 }
 
 type ItemPriceResult struct {
@@ -98,17 +99,31 @@ func (s *orderPricingService) CalculateOrderTotals(
 	if couponCode != nil && strings.TrimSpace(*couponCode) != "" {
 		cleanCode := strings.ToUpper(strings.TrimSpace(*couponCode))
 
+		// Coupon policy: coupons apply only to non-flash lines (exclude flash subtotal).
+		var couponBase float64
+		for i, item := range items {
+			if !item.IsFlashSale {
+				couponBase = utils.RoundFloat(couponBase+itemResults[i].Subtotal, 2)
+			}
+		}
+		if couponBase <= 0 {
+			return nil, utils.NewError(utils.ErrCodeBadRequest, "Coupons do not apply to flash sale items")
+		}
+
 		if s.couponPort != nil {
 			var uUUID uuid.UUID
 			if cust, ok := GetOrderCustomerFromContext(ctx); ok {
 				uUUID = cust.UserUUID
 			}
-			preview, err := s.couponPort.PreviewCoupon(ctx, cleanCode, subtotal, uUUID)
+			preview, err := s.couponPort.PreviewCoupon(ctx, cleanCode, couponBase, uUUID)
 			if err != nil {
 				return nil, err
 			}
 			if preview.DiscountAmount > 0 {
 				discount = preview.DiscountAmount
+				if discount > couponBase {
+					discount = couponBase
+				}
 				appliedCouponID = &preview.CouponID
 				appliedCouponCode = &preview.CouponCode
 			}

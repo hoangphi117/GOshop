@@ -411,11 +411,268 @@ def service_definitions() -> dict:
     }
 
 
+def flash_sale_paths() -> dict:
+    active_ref = {"$ref": "#/definitions/catalogdto.ActiveFlashSaleDTO"}
+    sale_ref = {"$ref": "#/definitions/catalogdto.FlashSaleDTO"}
+    admin_sec = [{"ApiKeyAuth": []}, {"BearerAuth": []}]
+    return {
+        "/api/v1/flash-sales/active": {
+            "get": {
+                "description": (
+                    "Return the currently active flash sale campaign and items with "
+                    "live remaining counts from Redis (Cache-Control: 5s)."
+                ),
+                "produces": ["application/json"],
+                "tags": ["Flash Sales"],
+                "summary": "Get active flash sale",
+                "responses": {
+                    "200": {
+                        "description": "Active flash sale campaign or null",
+                        "schema": {
+                            "allOf": [
+                                {"$ref": API_RESPONSE},
+                                {"type": "object", "properties": {"data": active_ref}},
+                            ]
+                        },
+                    }
+                },
+            }
+        },
+        "/api/v1/admin/flash-sales": {
+            "get": {
+                "description": "List flash sale campaigns with optional status filter.",
+                "produces": ["application/json"],
+                "tags": ["Admin - Flash Sales"],
+                "summary": "List flash sales",
+                "security": admin_sec,
+                "parameters": [
+                    {
+                        "name": "status",
+                        "in": "query",
+                        "type": "string",
+                        "enum": ["scheduled", "active", "ended", "cancelled"],
+                    },
+                    {"name": "page", "in": "query", "type": "integer", "default": 1},
+                    {"name": "limit", "in": "query", "type": "integer", "default": 20},
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Paginated flash sales",
+                        "schema": {
+                            "allOf": [
+                                {"$ref": API_RESPONSE},
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {"type": "array", "items": sale_ref}
+                                    },
+                                },
+                            ]
+                        },
+                    }
+                },
+            },
+            "post": {
+                "description": (
+                    "Create a scheduled or active flash sale campaign, validate "
+                    "inventory quota and schedule overlap, and pre-warm Redis."
+                ),
+                "consumes": ["application/json"],
+                "produces": ["application/json"],
+                "tags": ["Admin - Flash Sales"],
+                "summary": "Create flash sale",
+                "security": admin_sec,
+                "parameters": [
+                    {
+                        "name": "body",
+                        "in": "body",
+                        "required": True,
+                        "schema": {"$ref": "#/definitions/catalogdto.CreateFlashSaleInput"},
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Flash sale created",
+                        "schema": {
+                            "allOf": [
+                                {"$ref": API_RESPONSE},
+                                {"type": "object", "properties": {"data": sale_ref}},
+                            ]
+                        },
+                    },
+                    "400": {"description": "Validation error", "schema": {"$ref": ERROR_RESPONSE}},
+                    "409": {"description": "Overlapping campaign", "schema": {"$ref": ERROR_RESPONSE}},
+                },
+            },
+        },
+        "/api/v1/admin/flash-sales/{uuid}": {
+            "patch": {
+                "description": "Edit a scheduled flash sale or cancel any non-ended campaign.",
+                "consumes": ["application/json"],
+                "produces": ["application/json"],
+                "tags": ["Admin - Flash Sales"],
+                "summary": "Update or cancel flash sale",
+                "security": admin_sec,
+                "parameters": [
+                    {"name": "uuid", "in": "path", "type": "string", "required": True},
+                    {
+                        "name": "body",
+                        "in": "body",
+                        "required": True,
+                        "schema": {"$ref": "#/definitions/catalogdto.UpdateFlashSaleInput"},
+                    },
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Flash sale updated",
+                        "schema": {
+                            "allOf": [
+                                {"$ref": API_RESPONSE},
+                                {"type": "object", "properties": {"data": sale_ref}},
+                            ]
+                        },
+                    },
+                    "409": {"description": "Campaign cannot be edited", "schema": {"$ref": ERROR_RESPONSE}},
+                },
+            },
+            "delete": {
+                "description": "Delete a scheduled flash sale with zero orders.",
+                "produces": ["application/json"],
+                "tags": ["Admin - Flash Sales"],
+                "summary": "Delete flash sale",
+                "security": admin_sec,
+                "parameters": [
+                    {"name": "uuid", "in": "path", "type": "string", "required": True}
+                ],
+                "responses": {
+                    "200": {"description": "Flash sale deleted", "schema": {"$ref": API_RESPONSE}},
+                    "409": {"description": "Campaign has orders or already started", "schema": {"$ref": ERROR_RESPONSE}},
+                },
+            },
+        },
+        "/api/v1/admin/flash-sales/{uuid}/resync": {
+            "post": {
+                "description": "Rebuild Redis flash sale stock counters from the Postgres ledger.",
+                "produces": ["application/json"],
+                "tags": ["Admin - Flash Sales"],
+                "summary": "Resync flash sale Redis counters",
+                "security": admin_sec,
+                "parameters": [
+                    {"name": "uuid", "in": "path", "type": "string", "required": True}
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Redis counters resynced",
+                        "schema": {
+                            "allOf": [
+                                {"$ref": API_RESPONSE},
+                                {"type": "object", "properties": {"data": sale_ref}},
+                            ]
+                        },
+                    },
+                    "409": {"description": "Campaign ended or cancelled", "schema": {"$ref": ERROR_RESPONSE}},
+                },
+            }
+        },
+    }
+
+
+def flash_sale_definitions() -> dict:
+    item_dto = {
+        "type": "object",
+        "properties": {
+            "product_uuid": {"type": "string"},
+            "variant_uuid": {"type": "string"},
+            "product_name": {"type": "string"},
+            "slug": {"type": "string"},
+            "image_url": {"type": "string"},
+            "original_price": {"type": "number"},
+            "sale_price": {"type": "number"},
+            "quota": {"type": "integer"},
+            "sold_count": {"type": "integer"},
+            "remaining": {"type": "integer"},
+            "per_user_limit": {"type": "integer"},
+        },
+    }
+    item_input = {
+        "type": "object",
+        "required": ["product_uuid", "sale_price", "quota"],
+        "properties": {
+            "product_uuid": {"type": "string"},
+            "variant_uuid": {"type": "string"},
+            "sale_price": {"type": "number"},
+            "quota": {"type": "integer"},
+            "per_user_limit": {"type": "integer"},
+        },
+    }
+    return {
+        "catalogdto.ActiveFlashSaleItemDTO": item_dto,
+        "catalogdto.ActiveFlashSaleDTO": {
+            "type": "object",
+            "properties": {
+                "uuid": {"type": "string"},
+                "title": {"type": "string"},
+                "starts_at": {"type": "string", "format": "date-time"},
+                "ends_at": {"type": "string", "format": "date-time"},
+                "server_time": {"type": "string", "format": "date-time"},
+                "items": {
+                    "type": "array",
+                    "items": {"$ref": "#/definitions/catalogdto.ActiveFlashSaleItemDTO"},
+                },
+            },
+        },
+        "catalogdto.FlashSaleDTO": {
+            "type": "object",
+            "properties": {
+                "uuid": {"type": "string"},
+                "title": {"type": "string"},
+                "starts_at": {"type": "string", "format": "date-time"},
+                "ends_at": {"type": "string", "format": "date-time"},
+                "status": {"type": "string"},
+                "created_at": {"type": "string", "format": "date-time"},
+                "updated_at": {"type": "string", "format": "date-time"},
+                "items": {
+                    "type": "array",
+                    "items": {"$ref": "#/definitions/catalogdto.ActiveFlashSaleItemDTO"},
+                },
+            },
+        },
+        "catalogdto.FlashSaleItemInput": item_input,
+        "catalogdto.CreateFlashSaleInput": {
+            "type": "object",
+            "required": ["title", "starts_at", "ends_at", "items"],
+            "properties": {
+                "title": {"type": "string"},
+                "starts_at": {"type": "string", "format": "date-time"},
+                "ends_at": {"type": "string", "format": "date-time"},
+                "items": {
+                    "type": "array",
+                    "items": {"$ref": "#/definitions/catalogdto.FlashSaleItemInput"},
+                },
+            },
+        },
+        "catalogdto.UpdateFlashSaleInput": {
+            "type": "object",
+            "properties": {
+                "title": {"type": "string"},
+                "starts_at": {"type": "string", "format": "date-time"},
+                "ends_at": {"type": "string", "format": "date-time"},
+                "action": {"type": "string", "enum": ["cancel"]},
+                "items": {
+                    "type": "array",
+                    "items": {"$ref": "#/definitions/catalogdto.FlashSaleItemInput"},
+                },
+            },
+        },
+    }
+
+
 def service_paths() -> dict:
     """Every path the gateway cannot regenerate: one owner per route."""
     paths = {}
     paths.update(recommendations_paths())
     paths.update(assistant_paths())
+    paths.update(flash_sale_paths())
     paths["/api/v1/products/search"] = search_override()
     return paths
 
@@ -426,8 +683,14 @@ def merged(spec: dict) -> dict:
 
     definitions = spec.setdefault("definitions", {})
     definitions.update(service_definitions())
+    definitions.update(flash_sale_definitions())
+    order_item_dto = definitions.get("dto.OrderItemDTO")
+    if isinstance(order_item_dto, dict):
+        props = order_item_dto.setdefault("properties", {})
+        props.setdefault("flash_sale_uuid", {"type": "string"})
     spec["tags"] = _ensure_tags(
-        spec.get("tags", []), ["Recommendations", "Assistant"]
+        spec.get("tags", []),
+        ["Recommendations", "Assistant", "Flash Sales", "Admin - Flash Sales"],
     )
     info = spec.setdefault("info", {})
     info["description"] = (
@@ -476,6 +739,8 @@ def _ensure_tags(tags: list[dict], wanted: list[str]) -> list[dict]:
     own = {
         "Recommendations": "Best sellers, vector-backed shelves and hybrid search",
         "Assistant": "LLM shopping assistant and its streaming variant",
+        "Flash Sales": "Public active flash sale campaigns and live remaining stock",
+        "Admin - Flash Sales": "Admin management for flash sale campaigns and Redis resync",
     }
     for name in wanted:
         if name not in known:

@@ -35,6 +35,7 @@ type OrderService interface {
 	OrderAdminService
 	OrderInvoiceService
 	SetCheckoutService(cs OrderCheckoutService)
+	SetFlashSalePort(p OrderFlashSalePort)
 }
 
 type OrderShippingService interface {

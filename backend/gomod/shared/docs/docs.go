@@ -10094,6 +10094,328 @@ const docTemplate = `
                     }
                 }
             }
+        },
+        "/api/v1/flash-sales/active": {
+            "get": {
+                "description": "Return the currently active flash sale campaign and items with live remaining counts from Redis (Cache-Control: 5s).",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Flash Sales"
+                ],
+                "summary": "Get active flash sale",
+                "responses": {
+                    "200": {
+                        "description": "Active flash sale campaign or null",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/utils.APIResponse"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/catalogdto.ActiveFlashSaleDTO"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/admin/flash-sales": {
+            "get": {
+                "description": "List flash sale campaigns with optional status filter.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Admin - Flash Sales"
+                ],
+                "summary": "List flash sales",
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    },
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "status",
+                        "in": "query",
+                        "type": "string",
+                        "enum": [
+                            "scheduled",
+                            "active",
+                            "ended",
+                            "cancelled"
+                        ]
+                    },
+                    {
+                        "name": "page",
+                        "in": "query",
+                        "type": "integer",
+                        "default": 1
+                    },
+                    {
+                        "name": "limit",
+                        "in": "query",
+                        "type": "integer",
+                        "default": 20
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Paginated flash sales",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/utils.APIResponse"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/definitions/catalogdto.FlashSaleDTO"
+                                            }
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            },
+            "post": {
+                "description": "Create a scheduled or active flash sale campaign, validate inventory quota and schedule overlap, and pre-warm Redis.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Admin - Flash Sales"
+                ],
+                "summary": "Create flash sale",
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    },
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/catalogdto.CreateFlashSaleInput"
+                        }
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Flash sale created",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/utils.APIResponse"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/catalogdto.FlashSaleDTO"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "400": {
+                        "description": "Validation error",
+                        "schema": {
+                            "$ref": "#/definitions/utils.ErrorResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "Overlapping campaign",
+                        "schema": {
+                            "$ref": "#/definitions/utils.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/admin/flash-sales/{uuid}": {
+            "patch": {
+                "description": "Edit a scheduled flash sale or cancel any non-ended campaign.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Admin - Flash Sales"
+                ],
+                "summary": "Update or cancel flash sale",
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    },
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "uuid",
+                        "in": "path",
+                        "type": "string",
+                        "required": true
+                    },
+                    {
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/catalogdto.UpdateFlashSaleInput"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Flash sale updated",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/utils.APIResponse"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/catalogdto.FlashSaleDTO"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "409": {
+                        "description": "Campaign cannot be edited",
+                        "schema": {
+                            "$ref": "#/definitions/utils.ErrorResponse"
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "description": "Delete a scheduled flash sale with zero orders.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Admin - Flash Sales"
+                ],
+                "summary": "Delete flash sale",
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    },
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "uuid",
+                        "in": "path",
+                        "type": "string",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Flash sale deleted",
+                        "schema": {
+                            "$ref": "#/definitions/utils.APIResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "Campaign has orders or already started",
+                        "schema": {
+                            "$ref": "#/definitions/utils.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/admin/flash-sales/{uuid}/resync": {
+            "post": {
+                "description": "Rebuild Redis flash sale stock counters from the Postgres ledger.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Admin - Flash Sales"
+                ],
+                "summary": "Resync flash sale Redis counters",
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    },
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "uuid",
+                        "in": "path",
+                        "type": "string",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Redis counters resynced",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/utils.APIResponse"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/catalogdto.FlashSaleDTO"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "409": {
+                        "description": "Campaign ended or cancelled",
+                        "schema": {
+                            "$ref": "#/definitions/utils.ErrorResponse"
+                        }
+                    }
+                }
+            }
         }
     },
     "definitions": {
@@ -11639,6 +11961,9 @@ const docTemplate = `
                 },
                 "uuid": {
                     "type": "string"
+                },
+                "flash_sale_uuid": {
+                    "type": "string"
                 }
             }
         },
@@ -12950,6 +13275,9 @@ const docTemplate = `
                 "age": {
                     "type": "integer"
                 },
+                "avatar_url": {
+                    "type": "string"
+                },
                 "created_at": {
                     "type": "string"
                 },
@@ -13582,6 +13910,190 @@ const docTemplate = `
                 "session_id",
                 "expires_in"
             ]
+        },
+        "catalogdto.ActiveFlashSaleItemDTO": {
+            "type": "object",
+            "properties": {
+                "product_uuid": {
+                    "type": "string"
+                },
+                "variant_uuid": {
+                    "type": "string"
+                },
+                "product_name": {
+                    "type": "string"
+                },
+                "slug": {
+                    "type": "string"
+                },
+                "image_url": {
+                    "type": "string"
+                },
+                "original_price": {
+                    "type": "number"
+                },
+                "sale_price": {
+                    "type": "number"
+                },
+                "quota": {
+                    "type": "integer"
+                },
+                "sold_count": {
+                    "type": "integer"
+                },
+                "remaining": {
+                    "type": "integer"
+                },
+                "per_user_limit": {
+                    "type": "integer"
+                }
+            }
+        },
+        "catalogdto.ActiveFlashSaleDTO": {
+            "type": "object",
+            "properties": {
+                "uuid": {
+                    "type": "string"
+                },
+                "title": {
+                    "type": "string"
+                },
+                "starts_at": {
+                    "type": "string",
+                    "format": "date-time"
+                },
+                "ends_at": {
+                    "type": "string",
+                    "format": "date-time"
+                },
+                "server_time": {
+                    "type": "string",
+                    "format": "date-time"
+                },
+                "items": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/catalogdto.ActiveFlashSaleItemDTO"
+                    }
+                }
+            }
+        },
+        "catalogdto.FlashSaleDTO": {
+            "type": "object",
+            "properties": {
+                "uuid": {
+                    "type": "string"
+                },
+                "title": {
+                    "type": "string"
+                },
+                "starts_at": {
+                    "type": "string",
+                    "format": "date-time"
+                },
+                "ends_at": {
+                    "type": "string",
+                    "format": "date-time"
+                },
+                "status": {
+                    "type": "string"
+                },
+                "created_at": {
+                    "type": "string",
+                    "format": "date-time"
+                },
+                "updated_at": {
+                    "type": "string",
+                    "format": "date-time"
+                },
+                "items": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/catalogdto.ActiveFlashSaleItemDTO"
+                    }
+                }
+            }
+        },
+        "catalogdto.FlashSaleItemInput": {
+            "type": "object",
+            "required": [
+                "product_uuid",
+                "sale_price",
+                "quota"
+            ],
+            "properties": {
+                "product_uuid": {
+                    "type": "string"
+                },
+                "variant_uuid": {
+                    "type": "string"
+                },
+                "sale_price": {
+                    "type": "number"
+                },
+                "quota": {
+                    "type": "integer"
+                },
+                "per_user_limit": {
+                    "type": "integer"
+                }
+            }
+        },
+        "catalogdto.CreateFlashSaleInput": {
+            "type": "object",
+            "required": [
+                "title",
+                "starts_at",
+                "ends_at",
+                "items"
+            ],
+            "properties": {
+                "title": {
+                    "type": "string"
+                },
+                "starts_at": {
+                    "type": "string",
+                    "format": "date-time"
+                },
+                "ends_at": {
+                    "type": "string",
+                    "format": "date-time"
+                },
+                "items": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/catalogdto.FlashSaleItemInput"
+                    }
+                }
+            }
+        },
+        "catalogdto.UpdateFlashSaleInput": {
+            "type": "object",
+            "properties": {
+                "title": {
+                    "type": "string"
+                },
+                "starts_at": {
+                    "type": "string",
+                    "format": "date-time"
+                },
+                "ends_at": {
+                    "type": "string",
+                    "format": "date-time"
+                },
+                "action": {
+                    "type": "string",
+                    "enum": [
+                        "cancel"
+                    ]
+                },
+                "items": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/catalogdto.FlashSaleItemInput"
+                    }
+                }
+            }
         }
     },
     "securityDefinitions": {
@@ -13606,6 +14118,14 @@ const docTemplate = `
         {
             "name": "Assistant",
             "description": "LLM shopping assistant and its streaming variant"
+        },
+        {
+            "name": "Flash Sales",
+            "description": "Public active flash sale campaigns and live remaining stock"
+        },
+        {
+            "name": "Admin - Flash Sales",
+            "description": "Admin management for flash sale campaigns and Redis resync"
         }
     ]
 }

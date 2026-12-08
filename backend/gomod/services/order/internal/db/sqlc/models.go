@@ -59,6 +59,7 @@ type OrderItem struct {
 	OrderItemCreatedAt       time.Time      `json:"order_item_created_at"`
 	OrderItemVariantUuid     *uuid.UUID     `json:"order_item_variant_uuid"`
 	OrderItemVariantTitle    *string        `json:"order_item_variant_title"`
+	OrderItemFlashSaleUuid   *uuid.UUID     `json:"order_item_flash_sale_uuid"`
 }
 
 type OrderReturn struct {

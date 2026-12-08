@@ -6,7 +6,29 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-func RegisterRoutes(r *gin.Engine, h *handler.CatalogHandler) {
+func RegisterRoutes(r *gin.Engine, h *handler.CatalogHandler, flashSaleHandlers ...*handler.FlashSaleHandler) {
+	var fsh *handler.FlashSaleHandler
+	if len(flashSaleHandlers) > 0 {
+		fsh = flashSaleHandlers[0]
+	}
+
+	// Flash Sales (public + admin)
+	if fsh != nil {
+		pubFS := r.Group("/api/v1/flash-sales")
+		{
+			pubFS.GET("/active", fsh.GetActiveFlashSale)
+		}
+
+		adminFS := r.Group("/api/v1/admin/flash-sales")
+		{
+			adminFS.GET("", fsh.ListFlashSales)
+			adminFS.POST("", fsh.CreateFlashSale)
+			adminFS.PATCH("/:uuid", fsh.UpdateFlashSale)
+			adminFS.POST("/:uuid/resync", fsh.ResyncFlashSaleRedis)
+			adminFS.DELETE("/:uuid", fsh.DeleteFlashSale)
+		}
+	}
+
 	// Admin Categories
 	adminCat := r.Group("/api/v1/admin/categories")
 	{

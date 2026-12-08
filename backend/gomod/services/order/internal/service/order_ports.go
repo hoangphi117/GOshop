@@ -8,6 +8,8 @@ import (
 
 	"goshop/services/order/internal/db/sqlc"
 	v1dto "goshop/services/order/internal/dto"
+	"goshop/services/order/internal/flashsale"
+	fskeys "goshop/shared/pkg/flashsale"
 )
 
 // ─── Consumer-driven Inbound Ports (Use-Case Interfaces) ──────────────────────
@@ -242,3 +244,14 @@ type ShippingWebhookPort interface {
 type OrderPaymentRefundPort interface {
 	RefundPayment(ctx context.Context, idempotencyKey string, input v1dto.RefundPaymentInput) (v1dto.PaymentTransactionDTO, error)
 }
+
+// OrderFlashSalePort abstracts the Redis Lua flash-sale engine used by the
+// Checkout Saga (lookup, atomic reserve, compensation release) and OrderLifecycleService
+// (post-order cancellation / payment-expiry release).
+type OrderFlashSalePort interface {
+	LookupItem(ctx context.Context, productUUID, variantUUID string) (fskeys.ItemMeta, bool, error)
+	ReserveOrderItems(ctx context.Context, orderUUID, userUUID string, items []flashsale.ReserveItemRequest) ([]flashsale.ReserveResult, error)
+	ReleaseOrder(ctx context.Context, orderUUID string) (flashsale.ReleaseResult, error)
+}
+
+var _ OrderFlashSalePort = (*flashsale.Engine)(nil)
