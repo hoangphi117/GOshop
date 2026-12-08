@@ -41,7 +41,7 @@ WHERE order_uuid IN (
     SELECT order_uuid
     FROM order_sagas
     WHERE (state = 'STARTED' AND updated_at < NOW() - INTERVAL '2 minutes')
-       OR (state = 'COMPENSATING' AND next_retry_at <= NOW())
+       OR (state = 'COMPENSATING' AND next_retry_at <= NOW() AND attempts < 10)
     ORDER BY updated_at ASC
     LIMIT $1
     FOR UPDATE SKIP LOCKED
@@ -176,8 +176,12 @@ func (q *Queries) MarkSagaFailed(ctx context.Context, arg MarkSagaFailedParams) 
 const scheduleSagaRetry = `-- name: ScheduleSagaRetry :execrows
 UPDATE order_sagas
 SET attempts = attempts + 1,
+    state = CASE WHEN attempts + 1 >= 10 THEN 'STUCK' ELSE 'COMPENSATING' END,
     failure_reason = $2,
-    next_retry_at = NOW() + (INTERVAL '30 seconds' * power(2, LEAST(attempts, 6))),
+    next_retry_at = CASE
+        WHEN attempts + 1 >= 10 THEN NULL
+        ELSE NOW() + (INTERVAL '30 seconds' * power(2, LEAST(attempts, 6)))
+    END,
     updated_at = NOW()
 WHERE order_uuid = $1 AND state = 'COMPENSATING'
 `

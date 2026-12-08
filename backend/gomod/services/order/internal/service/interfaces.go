@@ -34,6 +34,7 @@ type OrderService interface {
 	CustomerOrderService
 	OrderAdminService
 	OrderInvoiceService
+	SetCheckoutService(cs OrderCheckoutService)
 }
 
 type OrderShippingService interface {

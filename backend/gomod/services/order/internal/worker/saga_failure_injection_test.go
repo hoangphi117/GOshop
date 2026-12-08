@@ -125,8 +125,13 @@ func (r *inMemorySagaRepo) ScheduleRetry(ctx context.Context, tx pgx.Tx, orderUU
 	if failureReason != nil {
 		saga.FailureReason = failureReason
 	}
-	retryAt := time.Now().Add(time.Duration(30*(1<<min(saga.Attempts, 6))) * time.Second)
-	saga.NextRetryAt = pgtype.Timestamptz{Time: retryAt, Valid: true}
+	if saga.Attempts >= 10 {
+		saga.State = orderservice.SagaStateStuck
+		saga.NextRetryAt = pgtype.Timestamptz{Valid: false}
+	} else {
+		retryAt := time.Now().Add(time.Duration(30*(1<<min(saga.Attempts, 6))) * time.Second)
+		saga.NextRetryAt = pgtype.Timestamptz{Time: retryAt, Valid: true}
+	}
 	saga.UpdatedAt = time.Now()
 	return true, nil
 }
@@ -144,11 +149,10 @@ func (r *inMemorySagaRepo) ClaimStale(ctx context.Context, tx pgx.Tx, limit int3
 		}
 
 		isStaleStarted := saga.State == orderservice.SagaStateStarted && now.Sub(saga.UpdatedAt) > 10*time.Millisecond
-		isRetryDue := saga.State == orderservice.SagaStateCompensating && (!saga.NextRetryAt.Valid || now.After(saga.NextRetryAt.Time))
+		isRetryDue := saga.State == orderservice.SagaStateCompensating && saga.Attempts < 10 && (!saga.NextRetryAt.Valid || now.After(saga.NextRetryAt.Time))
 
 		if isStaleStarted || isRetryDue {
 			saga.State = orderservice.SagaStateCompensating
-			saga.Attempts++
 			saga.UpdatedAt = now
 			claimed = append(claimed, *saga)
 		}
@@ -594,4 +598,102 @@ func TestFaultInjection_ParticipantOutage_CompensationRetriesAndRecovers(t *test
 	require.NoError(t, err)
 	assert.Equal(t, orderservice.SagaStateFailed, finalSaga.State)
 	assert.Equal(t, int32(100), *stockPtr)
+}
+
+func TestFaultInjection_ClientDisconnectAfterReserveStock_CompensatesToFailed(t *testing.T) {
+	repo, mockStock, mockCoupon, mockOrder, mockItem, mockTrack, mockOutbox, mockCart, customer, prodUUID, stockPtr := setupFaultInjectionHarness(t)
+	initialStock := *stockPtr
+
+	reqCtx, cancelReq := context.WithCancel(orderservice.WithOrderCustomer(context.Background(), customer))
+	var capturedRestoreRefType string
+	var capturedRestoreProductUUID string
+	var restoreCtxErr error
+
+	mockStock.LockAndDeductStockWithRefFunc = func(ctx context.Context, items []orderservice.DeductItem, refID, refType string, actorID *int32, note *string) error {
+		for _, it := range items {
+			*stockPtr -= it.Quantity
+		}
+		// Simulate client disconnect right after RESERVE_STOCK succeeds
+		cancelReq()
+		return nil
+	}
+	mockStock.RestoreStockWithRefFunc = func(ctx context.Context, items []orderservice.RestoreItem, refID, refType string, actorID *int32, note *string) error {
+		restoreCtxErr = ctx.Err()
+		capturedRestoreRefType = refType
+		if len(items) > 0 {
+			capturedRestoreProductUUID = items[0].ProductUUID
+		}
+		for _, it := range items {
+			*stockPtr += it.Quantity
+		}
+		return nil
+	}
+	mockOrder.CreateFunc = func(ctx context.Context, params sqlc.CreateOrderParams) (sqlc.Order, error) {
+		return sqlc.Order{}, errors.New("simulated downstream DB failure")
+	}
+
+	orch := buildOrchestrator(repo, mockStock, mockCoupon, mockOrder, mockItem, mockTrack, mockOutbox, mockCart, customer, prodUUID)
+	input := v1dto.CreateOrderInput{
+		ShippingName:    "Customer",
+		ShippingPhone:   "0987654321",
+		ShippingAddress: "123 Main St",
+		Items:           []v1dto.CreateOrderItemInput{{ProductUUID: prodUUID, Quantity: 3}},
+	}
+
+	_, err := orch.ExecuteCheckoutSaga(reqCtx, customer.UserUUID, "client-cancel-after-reserve", input)
+	require.Error(t, err)
+	assert.NoError(t, restoreCtxErr, "Compensation must use a detached context, not cancelled request context")
+	assert.Equal(t, "order_cancel", capturedRestoreRefType)
+	assert.Equal(t, prodUUID, capturedRestoreProductUUID)
+	assert.Equal(t, initialStock, *stockPtr)
+
+	saga, err := repo.GetByIdempotencyKey(context.Background(), customer.UserUUID, "client-cancel-after-reserve")
+	require.NoError(t, err)
+	assert.Equal(t, orderservice.SagaStateFailed, saga.State)
+}
+
+func TestFaultInjection_MaxAttemptsReached_TransitionsToStuck(t *testing.T) {
+	repo, mockStock, mockCoupon, mockOrder, mockItem, mockTrack, mockOutbox, mockCart, customer, prodUUID, _ := setupFaultInjectionHarness(t)
+	logger := zerolog.Nop()
+	orch := buildOrchestrator(repo, mockStock, mockCoupon, mockOrder, mockItem, mockTrack, mockOutbox, mockCart, customer, prodUUID)
+
+	sagaOrderUUID := uuid.New()
+	snapshotBytes, _ := json.Marshal(orderservice.SagaSnapshot{
+		OrderNumber:   "ORD-STUCK-01",
+		UserID:        customer.UserID,
+		StockReserved: true,
+		DeductItems:   []orderservice.SagaDeductItem{{ProductUUID: prodUUID, ProductID: 1, Quantity: 1}},
+	})
+	repo.mu.Lock()
+	repo.sagas[sagaOrderUUID] = &sqlc.OrderSaga{
+		OrderUuid:      sagaOrderUUID,
+		UserUuid:       customer.UserUUID,
+		IdempotencyKey: "stuck-key-1",
+		State:          orderservice.SagaStateCompensating,
+		Attempts:       9,
+		NextRetryAt:    pgtype.Timestamptz{Time: time.Now().Add(-1 * time.Second), Valid: true},
+		Snapshot:       snapshotBytes,
+		UpdatedAt:      time.Now().Add(-1 * time.Minute),
+	}
+	repo.mu.Unlock()
+
+	mockStock.RestoreStockWithRefFunc = func(ctx context.Context, items []orderservice.RestoreItem, refID, refType string, actorID *int32, note *string) error {
+		return errors.New("persistent inventory failure")
+	}
+
+	sweeper := NewSagaRecoveryWorker(repo, orch, 10*time.Millisecond, 10, &logger)
+	count, err := sweeper.ProcessBatch(context.Background())
+	require.NoError(t, err)
+	assert.Equal(t, 1, count)
+
+	finalSaga, err := repo.GetByOrderUUID(context.Background(), sagaOrderUUID)
+	require.NoError(t, err)
+	assert.Equal(t, orderservice.SagaStateStuck, finalSaga.State)
+	assert.Equal(t, int32(10), finalSaga.Attempts)
+	assert.False(t, finalSaga.NextRetryAt.Valid)
+
+	// Subsequent sweeper runs must ignore STUCK sagas
+	count2, err := sweeper.ProcessBatch(context.Background())
+	require.NoError(t, err)
+	assert.Equal(t, 0, count2)
 }

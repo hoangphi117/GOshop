@@ -8,6 +8,7 @@ import (
 
 	inventoryconsumer "goshop/services/inventory/internal/consumer"
 	inventorydto "goshop/services/inventory/internal/dto"
+	inventoryservice "goshop/services/inventory/internal/service"
 
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
@@ -15,9 +16,10 @@ import (
 )
 
 type restoreCall struct {
-	items   []inventorydto.RestoreItem
-	refID   string
-	refType string
+	items       []inventorydto.RestoreItem
+	refID       string
+	legacyRefID string
+	refType     string
 }
 
 type fakeInventoryService struct {
@@ -28,8 +30,13 @@ type fakeInventoryService struct {
 func (f *fakeInventoryService) LockAndDeductStockWithRef(context.Context, []inventorydto.DeductItem, string, string, *int32, *string, *string) (map[string]inventorydto.ItemStockDTO, error) {
 	return nil, nil
 }
-func (f *fakeInventoryService) RestoreStockWithRef(_ context.Context, items []inventorydto.RestoreItem, refID string, refType string, _ *int32, _ *string, _ *string) error {
-	f.calls = append(f.calls, restoreCall{items: items, refID: refID, refType: refType})
+func (f *fakeInventoryService) RestoreStockWithRef(ctx context.Context, items []inventorydto.RestoreItem, refID string, refType string, _ *int32, _ *string, _ *string) error {
+	f.calls = append(f.calls, restoreCall{
+		items:       items,
+		refID:       refID,
+		legacyRefID: inventoryservice.LegacyRestoreRefIDFromContext(ctx),
+		refType:     refType,
+	})
 	return f.err
 }
 func (f *fakeInventoryService) GetStock(context.Context, []string, []int32) ([]inventorydto.ItemStockDTO, error) {
@@ -61,6 +68,7 @@ func TestOrderCancelledConsumer_RestoresStock(t *testing.T) {
 	require.NoError(t, consumer.Apply(context.Background(), body))
 	require.Len(t, svc.calls, 1)
 	assert.Equal(t, orderUUID.String(), svc.calls[0].refID)
+	assert.Equal(t, "ORD-INV", svc.calls[0].legacyRefID)
 	assert.Equal(t, "order_cancel", svc.calls[0].refType)
 	assert.Equal(t, []inventorydto.RestoreItem{{ProductID: 4, Quantity: 2}}, svc.calls[0].items)
 }

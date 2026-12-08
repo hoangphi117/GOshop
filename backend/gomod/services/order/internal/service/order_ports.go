@@ -98,6 +98,7 @@ type CheckoutProductSnapshot struct {
 	ProductSku      *string   `json:"product_sku,omitempty"`
 	ProductImageURL *string   `json:"product_image_url,omitempty"`
 	Price           float64   `json:"price"`
+	Weight          int       `json:"weight,omitempty"`
 	Status          int32     `json:"status"`
 }
 

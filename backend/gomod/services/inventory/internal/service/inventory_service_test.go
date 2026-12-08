@@ -397,3 +397,162 @@ func TestListStockMovements_PaginationAndDateFilters(t *testing.T) {
 }
 
 func ptrStr(s string) *string { return &s }
+
+func TestInventoryDeductAndRestore_SagaRoundTripAndIdempotency(t *testing.T) {
+	p1 := uuid.New()
+	pID := int32(42)
+	stock := int32(10)
+	type mvKey struct {
+		refType string
+		refID   string
+		pUUID   uuid.UUID
+	}
+	movements := make(map[mvKey]sqlc.StockMovement)
+	var nextMvID int64 = 1
+
+	repo := &mockInventoryRepo{
+		getMovementByRefAndUUIDFn: func(_ context.Context, refType, refID string, productUUID uuid.UUID) (sqlc.StockMovement, error) {
+			if mv, ok := movements[mvKey{refType: refType, refID: refID, pUUID: productUUID}]; ok {
+				return mv, nil
+			}
+			return sqlc.StockMovement{}, pgx.ErrNoRows
+		},
+		deductStockByUUIDFn: func(_ context.Context, _ pgx.Tx, productUUID uuid.UUID, qty int32) (sqlc.InventoryStock, error) {
+			stock -= qty
+			return sqlc.InventoryStock{ProductID: &pID, ProductUuid: productUUID, Quantity: stock}, nil
+		},
+		restoreStockByUUIDFn: func(_ context.Context, _ pgx.Tx, productUUID uuid.UUID, qty int32) (sqlc.InventoryStock, error) {
+			stock += qty
+			return sqlc.InventoryStock{ProductID: &pID, ProductUuid: productUUID, Quantity: stock}, nil
+		},
+		createStockMovementFn: func(_ context.Context, _ pgx.Tx, params sqlc.CreateStockMovementParams) (sqlc.StockMovement, error) {
+			mv := sqlc.StockMovement{
+				MovementID:     nextMvID,
+				ProductUuid:    params.ProductUuid,
+				ChangeType:     params.ChangeType,
+				QuantityChange: params.QuantityChange,
+				ReferenceID:    params.ReferenceID,
+				ReferenceType:  params.ReferenceType,
+			}
+			nextMvID++
+			if params.ReferenceType != nil && params.ReferenceID != nil {
+				movements[mvKey{refType: *params.ReferenceType, refID: *params.ReferenceID, pUUID: params.ProductUuid}] = mv
+			}
+			return mv, nil
+		},
+	}
+
+	svc := service.NewInventoryService(repo, &fakeTxBeginner{tx: &fakeTx{}})
+	orderUUID := uuid.New().String()
+
+	// 1. Deduct 4 units under ref (orderUUID, "order")
+	_, err := svc.LockAndDeductStockWithRef(context.Background(), []dto.DeductItem{{ProductUUID: p1.String(), Quantity: 4}}, orderUUID, "order", nil, nil, nil)
+	require.NoError(t, err)
+	assert.Equal(t, int32(6), stock)
+
+	// 2. Restore 4 units under ref (orderUUID, "order_cancel") -> stock back to 10
+	svc = service.NewInventoryService(repo, &fakeTxBeginner{tx: &fakeTx{}})
+	err = svc.RestoreStockWithRef(context.Background(), []dto.RestoreItem{{ProductUUID: p1.String(), Quantity: 4}}, orderUUID, "order_cancel", nil, nil, nil)
+	require.NoError(t, err)
+	assert.Equal(t, int32(10), stock)
+
+	// 3. Second restore with same ref -> idempotent no-op, stock remains 10
+	svc = service.NewInventoryService(repo, &fakeTxBeginner{tx: &fakeTx{}})
+	err = svc.RestoreStockWithRef(context.Background(), []dto.RestoreItem{{ProductUUID: p1.String(), Quantity: 4}}, orderUUID, "order_cancel", nil, nil, nil)
+	require.NoError(t, err)
+	assert.Equal(t, int32(10), stock)
+}
+
+func TestRestoreStockWithRef_LegacyOrderNumberFallbackAndNoDuplicateTombstones(t *testing.T) {
+	p1 := uuid.New()
+	pID := int32(55)
+
+	t.Run("restores legacy order deducted by OrderNumber before writing tombstone", func(t *testing.T) {
+		stock := int32(7)
+		orderUUID := uuid.New().String()
+		legacyOrderNum := "261208-01-LEGACY"
+		var tombstoneInserted bool
+		restoreCalls := 0
+
+		type mvKey struct {
+			refType string
+			refID   string
+		}
+		movements := map[mvKey]sqlc.StockMovement{
+			{refType: "order", refID: legacyOrderNum}: {MovementID: 100},
+		}
+
+		repo := &mockInventoryRepo{
+			getMovementByRefAndUUIDFn: func(_ context.Context, refType, refID string, _ uuid.UUID) (sqlc.StockMovement, error) {
+				if mv, ok := movements[mvKey{refType: refType, refID: refID}]; ok {
+					return mv, nil
+				}
+				return sqlc.StockMovement{}, pgx.ErrNoRows
+			},
+			restoreStockByUUIDFn: func(_ context.Context, _ pgx.Tx, _ uuid.UUID, qty int32) (sqlc.InventoryStock, error) {
+				restoreCalls++
+				stock += qty
+				return sqlc.InventoryStock{ProductID: &pID, ProductUuid: p1, Quantity: stock}, nil
+			},
+			createStockMovementFn: func(_ context.Context, _ pgx.Tx, params sqlc.CreateStockMovementParams) (sqlc.StockMovement, error) {
+				if params.ReferenceType != nil && *params.ReferenceType == "order_cancelled" && params.QuantityChange == 0 {
+					tombstoneInserted = true
+				}
+				if params.ReferenceType != nil && params.ReferenceID != nil {
+					movements[mvKey{refType: *params.ReferenceType, refID: *params.ReferenceID}] = sqlc.StockMovement{MovementID: 101}
+				}
+				return sqlc.StockMovement{MovementID: 101}, nil
+			},
+		}
+
+		ctx := service.WithLegacyRestoreRefID(context.Background(), legacyOrderNum)
+		svc := service.NewInventoryService(repo, &fakeTxBeginner{tx: &fakeTx{}})
+		err := svc.RestoreStockWithRef(ctx, []dto.RestoreItem{{ProductUUID: p1.String(), Quantity: 3}}, orderUUID, "order_cancel", nil, nil, nil)
+		require.NoError(t, err)
+		assert.False(t, tombstoneInserted, "must NOT write tombstone when legacy OrderNumber deduction exists")
+		assert.Equal(t, int32(10), stock)
+		assert.Equal(t, 1, restoreCalls)
+
+		// Replay is idempotent
+		svc = service.NewInventoryService(repo, &fakeTxBeginner{tx: &fakeTx{}})
+		err = svc.RestoreStockWithRef(ctx, []dto.RestoreItem{{ProductUUID: p1.String(), Quantity: 3}}, orderUUID, "order_cancel", nil, nil, nil)
+		require.NoError(t, err)
+		assert.Equal(t, int32(10), stock)
+		assert.Equal(t, 1, restoreCalls)
+	})
+
+	t.Run("does not write duplicate tombstones on retry when order_cancelled tombstone already exists", func(t *testing.T) {
+		orderUUID := uuid.New().String()
+		createCalls := 0
+		type mvKey struct {
+			refType string
+			refID   string
+		}
+		movements := make(map[mvKey]sqlc.StockMovement)
+
+		repo := &mockInventoryRepo{
+			getMovementByRefAndUUIDFn: func(_ context.Context, refType, refID string, _ uuid.UUID) (sqlc.StockMovement, error) {
+				if mv, ok := movements[mvKey{refType: refType, refID: refID}]; ok {
+					return mv, nil
+				}
+				return sqlc.StockMovement{}, pgx.ErrNoRows
+			},
+			createStockMovementFn: func(_ context.Context, _ pgx.Tx, params sqlc.CreateStockMovementParams) (sqlc.StockMovement, error) {
+				createCalls++
+				if params.ReferenceType != nil && params.ReferenceID != nil {
+					movements[mvKey{refType: *params.ReferenceType, refID: *params.ReferenceID}] = sqlc.StockMovement{MovementID: int64(createCalls)}
+				}
+				return sqlc.StockMovement{MovementID: int64(createCalls)}, nil
+			},
+		}
+
+		svc := service.NewInventoryService(repo, &fakeTxBeginner{tx: &fakeTx{}})
+		require.NoError(t, svc.RestoreStockWithRef(context.Background(), []dto.RestoreItem{{ProductUUID: p1.String(), Quantity: 2}}, orderUUID, "order_cancel", nil, nil, nil))
+		assert.Equal(t, 1, createCalls)
+
+		// Retry with "order_cancel" must detect the existing "order_cancelled" tombstone and skip inserting a second tombstone
+		svc = service.NewInventoryService(repo, &fakeTxBeginner{tx: &fakeTx{}})
+		require.NoError(t, svc.RestoreStockWithRef(context.Background(), []dto.RestoreItem{{ProductUUID: p1.String(), Quantity: 2}}, orderUUID, "order_cancel", nil, nil, nil))
+		assert.Equal(t, 1, createCalls)
+	})
+}

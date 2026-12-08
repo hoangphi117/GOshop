@@ -28,10 +28,7 @@ func (v *orderShippingValidator) ValidateOrCalculateShippingFee(
 	declaredFee float64,
 ) (float64, error) {
 	if v.factory == nil {
-		if declaredFee < 0 {
-			return 0, utils.NewError(utils.ErrCodeBadRequest, "Shipping fee cannot be negative")
-		}
-		return declaredFee, nil
+		return 0, utils.NewError(utils.ErrCodeServiceUnavailable, "Unable to calculate shipping fee, please try again")
 	}
 
 	cleanProvider := strings.ToLower(strings.TrimSpace(provider))
@@ -60,10 +57,7 @@ func (v *orderShippingValidator) ValidateOrCalculateShippingFee(
 
 	calculatedFee, err := carrier.CalculateFee(ctx, req)
 	if err != nil {
-		if declaredFee > 0 {
-			return declaredFee, nil
-		}
-		return 30000.0, nil
+		return 0, utils.WrapError(utils.ErrCodeServiceUnavailable, "Unable to calculate shipping fee, please try again", err)
 	}
 
 	// Tolerance check: allow minor round-off differences (within 1,000 VND)
