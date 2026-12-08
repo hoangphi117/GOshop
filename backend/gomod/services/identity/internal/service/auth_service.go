@@ -589,6 +589,9 @@ func (as *authService) VerifyRegisterOTP(ctx context.Context, input dto.VerifyRe
 	if err := as.cacheService.Del("auth:otp_resend:" + email); err != nil {
 		logger.Log.Warn().Err(err).Str("email", email).Msg("Failed to delete otp resend key")
 	}
+	if err := as.cacheService.Clear("users:*"); err != nil {
+		logger.Log.Warn().Err(err).Msg("Failed to invalidate users list cache")
+	}
 
 	// Generate access token and refresh token
 	refreshToken, err := as.tokenService.GenerateRefreshToken(toUserTokenPayload(createdUser))
@@ -773,6 +776,12 @@ func (as *authService) findOrCreateGoogleUser(ctx context.Context, payload *dto.
 		)
 		if err := as.broker.Publish(ctx, events.QueueUserCreated, syncEvent); err != nil {
 			logger.Log.Error().Err(err).Int32("user_id", newUser.UserID).Msg("Failed to publish user.created event for oauth user")
+		}
+	}
+
+	if as.cacheService != nil {
+		if err := as.cacheService.Clear("users:*"); err != nil {
+			logger.Log.Warn().Err(err).Msg("Failed to invalidate users list cache")
 		}
 	}
 
