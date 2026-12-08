@@ -48,9 +48,9 @@ export function Footer() {
               <ShieldCheck className="w-6 h-6" />
             </div>
             <div>
-              <h4 className="text-sm font-bold text-white font-heading">
+              <p className="text-sm font-bold text-white font-heading">
                 100% Official Authentic
-              </h4>
+              </p>
               <p className="text-xs text-[#B0CDD9] mt-1 leading-relaxed">
                 Direct licensed merchandise & verified high-spec quality
                 guaranteed.
@@ -63,9 +63,9 @@ export function Footer() {
               <Truck className="w-6 h-6" />
             </div>
             <div>
-              <h4 className="text-sm font-bold text-white font-heading">
+              <p className="text-sm font-bold text-white font-heading">
                 2-Hour Express Delivery
-              </h4>
+              </p>
               <p className="text-xs text-[#B0CDD9] mt-1 leading-relaxed">
                 Rapid intra-city courier service across major metro hubs.
               </p>
@@ -77,9 +77,9 @@ export function Footer() {
               <CreditCard className="w-6 h-6" />
             </div>
             <div>
-              <h4 className="text-sm font-bold text-white font-heading">
+              <p className="text-sm font-bold text-white font-heading">
                 30-Day Easy Returns
-              </h4>
+              </p>
               <p className="text-xs text-[#B0CDD9] mt-1 leading-relaxed">
                 Hassle-free sizing exchanges & unconditional full refund
                 protection.
@@ -92,9 +92,9 @@ export function Footer() {
               <Headphones className="w-6 h-6" />
             </div>
             <div>
-              <h4 className="text-sm font-bold text-white font-heading">
+              <p className="text-sm font-bold text-white font-heading">
                 24/7 Gamer & Dev Support
-              </h4>
+              </p>
               <p className="text-xs text-[#B0CDD9] mt-1 leading-relaxed">
                 Real-time Discord & live chat support run by software engineers.
               </p>
@@ -112,8 +112,8 @@ export function Footer() {
               <Image
                 src="/navbar_logo.png"
                 alt="GOshop Logo"
-                width={180}
-                height={50}
+                width={340}
+                height={200}
                 className="h-9 sm:h-14 w-auto object-contain"
               />
             </Link>
@@ -161,9 +161,9 @@ export function Footer() {
 
           {/* Column 2: Shop Categories */}
           <div className="lg:col-span-2 space-y-3">
-            <h5 className="text-xs font-bold uppercase tracking-wider text-white font-heading">
+            <h2 className="text-xs font-bold uppercase tracking-wider text-white font-heading">
               Shop Categories
-            </h5>
+            </h2>
             <ul className="space-y-2 text-xs text-[#B0CDD9]">
               <li>
                 <Link
@@ -211,9 +211,9 @@ export function Footer() {
 
           {/* Column 3: Customer Care */}
           <div className="lg:col-span-2 space-y-3">
-            <h5 className="text-xs font-bold uppercase tracking-wider text-white font-heading">
+            <h2 className="text-xs font-bold uppercase tracking-wider text-white font-heading">
               Customer Care
-            </h5>
+            </h2>
             <ul className="space-y-2 text-xs text-[#B0CDD9]">
               <li>
                 <Link
@@ -260,9 +260,9 @@ export function Footer() {
 
           {/* Column 4: Corporate & Legal */}
           <div className="lg:col-span-2 space-y-3">
-            <h5 className="text-xs font-bold uppercase tracking-wider text-white font-heading">
+            <h2 className="text-xs font-bold uppercase tracking-wider text-white font-heading">
               Corporate & Legal
-            </h5>
+            </h2>
             <ul className="space-y-2 text-xs text-[#B0CDD9]">
               <li>
                 <Link
@@ -301,9 +301,9 @@ export function Footer() {
 
           {/* Column 5: Payment Badges */}
           <div className="lg:col-span-2 space-y-3">
-            <h5 className="text-xs font-bold uppercase tracking-wider text-white font-heading">
+            <h2 className="text-xs font-bold uppercase tracking-wider text-white font-heading">
               Accepted Payments
-            </h5>
+            </h2>
             <div className="flex flex-wrap items-center gap-1.5 text-xs">
               <span className="inline-flex items-center gap-1.5 bg-white px-1 py-1 rounded-md">
                 <span className="inline-flex items-center justify-center w-4 h-4 rounded-[6px] bg-[#A50064] shadow-xs">

@@ -315,8 +315,8 @@ export function Navbar({ recentSearches = [] }: { recentSearches?: string[] }) {
               <Image
                 src="/navbar_logo.png"
                 alt="GOshop — Official E-commerce Store for Tech Collectors and Developers"
-                width={200}
-                height={70}
+                width={340}
+                height={200}
                 priority
                 className="h-9 sm:h-12 w-auto object-contain"
               />
@@ -354,7 +354,7 @@ export function Navbar({ recentSearches = [] }: { recentSearches?: string[] }) {
               <div className="relative flex items-center justify-center">
                 <ShoppingCart className="w-5 h-5" />
                 {totalCartItems > 0 && (
-                  <span className="absolute -top-3 -right-2 min-w-[18px] h-[18px] px-1 bg-[#F26522] text-white text-[10px] font-black rounded-full flex items-center justify-center ring-2 ring-[#007D9C] shadow-xs">
+                  <span className="absolute -top-3 -right-2 min-w-[18px] h-[18px] px-1 bg-[#C2410C] text-white text-[10px] font-black rounded-full flex items-center justify-center ring-2 ring-[#007D9C] shadow-xs">
                     {totalCartItems > 99 ? "99+" : totalCartItems}
                   </span>
                 )}
@@ -368,7 +368,7 @@ export function Navbar({ recentSearches = [] }: { recentSearches?: string[] }) {
                   type="button"
                   onClick={() => setUserDropdownOpen(!userDropdownOpen)}
                   className="flex items-center gap-2 p-1 sm:px-2.5 sm:py-1 rounded-full bg-white/10 hover:bg-white/20 border border-white/20 text-white transition-all cursor-pointer"
-                  aria-label="User Account Menu"
+                  aria-label={`${user?.fullName || user?.email?.split("@")[0] || "User"} account menu`}
                 >
                   <div className="w-7 h-7 rounded-full bg-[#BAEAFF] border border-[#5CD4FF] text-[#004D62] font-bold flex items-center justify-center text-xs shadow-xs overflow-hidden">
                     {user?.avatarUrl ? (

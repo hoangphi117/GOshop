@@ -29,7 +29,26 @@ cd backend
 COMPOSE_ARGS=(--env-file .env -f "$COMPOSE")
 
 # Rollback target: the image the running container is on right now.
+PREV_FILE="${HOME}/.goshop_prev_deploy"
+if [ "${1:-}" = "--rollback" ]; then
+  if [ ! -f "$PREV_FILE" ]; then
+    echo "::error::No previous deployment state found at $PREV_FILE" >&2
+    exit 1
+  fi
+  # shellcheck disable=SC1090
+  . "$PREV_FILE"
+  [ -n "${PREV_BACKEND:-}" ] && set_image GOSHOP_BACKEND_IMAGE "$PREV_BACKEND"
+  [ -n "${PREV_EMBEDDER:-}" ] && set_image GOSHOP_EMBEDDER_IMAGE "$PREV_EMBEDDER"
+  docker compose "${COMPOSE_ARGS[@]}" up -d --no-build --remove-orphans
+  echo "rolled back to backend=${PREV_BACKEND:-unchanged} embedder=${PREV_EMBEDDER:-unchanged}"
+  exit 0
+fi
+
 PREVIOUS=$(docker inspect --format '{{.Config.Image}}' goshop-backend 2>/dev/null || true)
+PREV_EMBEDDER=$(docker inspect --format '{{.Config.Image}}' goshop-embedder 2>/dev/null || true)
+if [ -n "$PREVIOUS" ]; then
+  printf 'PREV_BACKEND=%q\nPREV_EMBEDDER=%q\n' "$PREVIOUS" "$PREV_EMBEDDER" > "$PREV_FILE"
+fi
 
 set_image() { # $1=key $2=value
   if grep -q "^$1=" .env; then

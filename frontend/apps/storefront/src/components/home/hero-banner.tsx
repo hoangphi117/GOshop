@@ -138,7 +138,7 @@ export function HeroBanner({
                 <button
                   type="button"
                   onClick={prevSlide}
-                  aria-label="Banner trước"
+                  aria-label="Previous banner"
                   className="absolute left-0 top-1/2 -translate-y-1/2 z-20 bg-black/30 hover:bg-black/55 text-white w-8 h-14 sm:w-10 sm:h-16 flex items-center justify-center rounded-r-sm opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity cursor-pointer"
                 >
                   <ChevronLeft className="w-6 h-6" />
@@ -147,27 +147,31 @@ export function HeroBanner({
                 <button
                   type="button"
                   onClick={nextSlide}
-                  aria-label="Banner tiếp theo"
+                  aria-label="Next banner"
                   className="absolute right-0 top-1/2 -translate-y-1/2 z-20 bg-black/30 hover:bg-black/55 text-white w-8 h-14 sm:w-10 sm:h-16 flex items-center justify-center rounded-l-sm opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity cursor-pointer"
                 >
                   <ChevronRight className="w-6 h-6" />
                 </button>
 
-                {/* Dãy chấm Indicator */}
-                <div className="absolute bottom-3 left-1/2 -translate-x-1/2 z-20 flex items-center gap-2">
+                {/* Slide indicators */}
+                <div className="absolute bottom-2 left-1/2 -translate-x-1/2 z-20 flex items-center gap-0.5">
                   {slides.map((slide, idx) => (
                     <button
                       key={slide.uuid || idx}
                       type="button"
                       onClick={() => setCurrentSlide(idx)}
-                      aria-label={`Chuyển đến slide ${idx + 1}`}
+                      aria-label={`Go to slide ${idx + 1}`}
                       aria-current={idx === currentSlide}
-                      className={`h-2.5 rounded-full transition-all cursor-pointer border border-white/60 ${
-                        idx === currentSlide
-                          ? "w-6 bg-[#00ADD8] border-[#00ADD8]"
-                          : "w-2.5 bg-white/60 hover:bg-white"
-                      }`}
-                    />
+                      className="min-w-6 min-h-6 flex items-center justify-center cursor-pointer"
+                    >
+                      <span
+                        className={`h-2.5 rounded-full transition-all border border-white/60 ${
+                          idx === currentSlide
+                            ? "w-6 bg-[#00ADD8] border-[#00ADD8]"
+                            : "w-2.5 bg-white/60 hover:bg-white"
+                        }`}
+                      />
+                    </button>
                   ))}
                 </div>
               </>

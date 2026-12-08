@@ -38,8 +38,12 @@ export default function AccountLayout({
 
   if (!mounted) {
     return (
-      <div className="min-h-[70vh] flex items-center justify-center">
-        <div className="w-8 h-8 rounded-md border-2 border-[#007D9C] border-t-transparent" />
+      <div className="bg-[#F8FAFC] min-h-screen py-6 font-body">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="min-h-[820px] flex items-center justify-center">
+            <div className="w-8 h-8 rounded-md border-2 border-[#007D9C] border-t-transparent animate-spin" />
+          </div>
+        </div>
       </div>
     );
   }
@@ -51,9 +55,9 @@ export default function AccountLayout({
           <div className="w-16 h-16 rounded-md bg-[#E6F7FB] text-[#007D9C] flex items-center justify-center mx-auto">
             <LogIn className="w-8 h-8" />
           </div>
-          <h2 className="text-xl font-bold text-[#0F172A] font-heading">
+          <h1 className="text-xl font-bold text-[#0F172A] font-heading">
             Sign in to access your account
-          </h2>
+          </h1>
           <p className="text-xs text-slate-500 max-w-sm mx-auto">
             View orders, saved addresses, manage reviews, and customize your
             profile.

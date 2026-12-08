@@ -350,6 +350,7 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Deploy over SSH
+        id: deploy_ssh
         env:
           SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
           VPS_HOST: ${{ secrets.VPS_HOST }}
@@ -362,6 +363,28 @@ jobs:
           chmod 600 ~/.ssh/vps_deploy
           ssh -i ~/.ssh/vps_deploy -o StrictHostKeyChecking=accept-new \
             "$VPS_USER@$VPS_HOST" "IMAGE_TAG=$IMAGE_TAG bash -s" < .github/deploy/vps.sh
+
+      - name: Install k6
+        uses: grafana/setup-k6-action@v1
+
+      - name: Post-Deploy Smoke Test (k6)
+        env:
+          BASE_URL: https://api.goshop.dpdns.org
+          API_KEY: ${{ secrets.SMOKE_API_KEY }}
+          SMOKE_TEST_EMAIL: ${{ secrets.SMOKE_TEST_EMAIL }}
+          SMOKE_TEST_PASSWORD: ${{ secrets.SMOKE_TEST_PASSWORD }}
+        run: k6 run scripts/loadtest/smoke_post_deploy.js
+
+      - name: Rollback on Smoke Failure
+        if: failure() && steps.deploy_ssh.outcome == 'success'
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          IMAGE_TAG: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          ssh -i ~/.ssh/vps_deploy -o StrictHostKeyChecking=accept-new \
+            "$VPS_USER@$VPS_HOST" "IMAGE_TAG=$IMAGE_TAG bash -s -- --rollback" < .github/deploy/vps.sh
 
   acl:
     # The prod broker denies by default (KAFKA_ALLOW_EVERYONE_IF_NO_ACL_FOUND
