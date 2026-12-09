@@ -105,4 +105,6 @@ render.env
 # Load test tokens & run artifacts (contain live local JWTs)
 scripts/loadtest/.tokens.json
 scripts/loadtest/.race-summary.json
+scripts/loadtest/.inv-tokens.json
+scripts/loadtest/.inv-race-summary.json
 

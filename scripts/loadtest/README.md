@@ -45,3 +45,28 @@ Proves zero oversell under 500 concurrent distinct buyers competing for 10 flash
    .\scripts\loadtest\verify_flash_race.ps1
    ```
 
+---
+
+## Regular Inventory 500-VU / 50-Stock Zero-Overselling Proof
+
+Proves zero oversell on regular (non-flash-sale) products under 500 concurrent distinct buyers competing for 50 units via PostgreSQL atomic `UPDATE ... WHERE quantity >= $2` + Order Saga (`201 == 50`, `409 == 450`, `5xx == 0`, `429 == 0`), plus idempotent Kafka stock restoration on order cancellation.
+
+1. **Ensure API gateway has load-test rate limits**:
+   ```powershell
+   docker compose -f docker-compose.dev.yml -f docker-compose.loadtest.yml --env-file ./backend/.env up -d --no-deps api
+   ```
+2. **Seed 500 users + pick a regular product and set exact `stock = 50`**:
+   ```powershell
+   .\scripts\loadtest\setup_inventory_race.ps1
+   ```
+   Exports git-ignored tokens & target metadata to `scripts/loadtest/.inv-tokens.json`.
+3. **Run the 500-VU start-barrier contention race**:
+   ```powershell
+   k6 run scripts/loadtest/inventory_race.js
+   ```
+4. **Verify PostgreSQL `inventory_stocks.quantity == 0`, active `orders == 50`, `stock_movements == -50`, and idempotent cancel restock**:
+   ```powershell
+   .\scripts\loadtest\verify_inventory_race.ps1
+   ```
+
+
