@@ -710,6 +710,25 @@ func (s *flashSaleService) validateCampaignItems(
 		}
 	}
 
+	itemLabel := func(pUUID uuid.UUID, vUUID *uuid.UUID) string {
+		name := pUUID.String()
+		if p, ok := prodByUUID[pUUID]; ok && strings.TrimSpace(p.ProductName) != "" {
+			name = strings.TrimSpace(p.ProductName)
+		}
+		if vUUID != nil {
+			if v, ok := varByUUID[*vUUID]; ok {
+				vLabel := strings.TrimSpace(v.VariantTitle)
+				if vLabel == "" {
+					vLabel = strings.TrimSpace(v.VariantSku)
+				}
+				if vLabel != "" {
+					return fmt.Sprintf("%s (%s)", name, vLabel)
+				}
+			}
+		}
+		return name
+	}
+
 	for _, it := range validated {
 		prod, ok := prodByUUID[it.productUUID]
 		if !ok {
@@ -719,12 +738,12 @@ func (s *flashSaleService) validateCampaignItems(
 		if it.variantUUID != nil {
 			v, vOK := varByUUID[*it.variantUUID]
 			if !vOK || v.ProductID != prod.ProductID {
-				return nil, utils.NewError(utils.ErrCodeNotFound, "Variant not found for product: "+it.variantUUID.String())
+				return nil, utils.NewError(utils.ErrCodeNotFound, "Variant not found for product: "+itemLabel(it.productUUID, nil))
 			}
 			origPrice = utils.NumericToFloat(v.VariantPrice)
 		}
 		if it.salePrice >= origPrice {
-			return nil, utils.NewError(utils.ErrCodeBadRequest, fmt.Sprintf("Flash sale price (%.2f) must be lower than original price (%.2f)", it.salePrice, origPrice))
+			return nil, utils.NewError(utils.ErrCodeBadRequest, fmt.Sprintf("Flash sale price (%.2f) must be lower than original price (%.2f) for %q", it.salePrice, origPrice, itemLabel(it.productUUID, it.variantUUID)))
 		}
 	}
 
@@ -758,23 +777,23 @@ func (s *flashSaleService) validateCampaignItems(
 			}
 		}
 
-		baseQuotaPerProduct := make(map[string]int32)
+		baseQuotaPerProduct := make(map[uuid.UUID]int32)
 		for _, it := range validated {
 			if it.variantUUID != nil {
 				vStr := it.variantUUID.String()
 				if vAvail, hasDedicatedRow := availByVariant[vStr]; hasDedicatedRow {
 					if it.quota > vAvail {
-						return nil, utils.NewError(utils.ErrCodeBadRequest, fmt.Sprintf("Flash sale quota (%d) exceeds available stock (%d) for variant %s", it.quota, vAvail, vStr))
+						return nil, utils.NewError(utils.ErrCodeBadRequest, fmt.Sprintf("Flash sale quota (%d) exceeds available stock (%d) for %q", it.quota, vAvail, itemLabel(it.productUUID, it.variantUUID)))
 					}
 					continue
 				}
 			}
-			baseQuotaPerProduct[it.productUUID.String()] += it.quota
+			baseQuotaPerProduct[it.productUUID] += it.quota
 		}
-		for pUUIDStr, reqQuota := range baseQuotaPerProduct {
-			avail := availByProduct[pUUIDStr]
+		for pUUID, reqQuota := range baseQuotaPerProduct {
+			avail := availByProduct[pUUID.String()]
 			if reqQuota > avail {
-				return nil, utils.NewError(utils.ErrCodeBadRequest, fmt.Sprintf("Flash sale quota (%d) exceeds available stock (%d) for product %s", reqQuota, avail, pUUIDStr))
+				return nil, utils.NewError(utils.ErrCodeBadRequest, fmt.Sprintf("Flash sale quota (%d) exceeds available stock (%d) for %q", reqQuota, avail, itemLabel(pUUID, nil)))
 			}
 		}
 	}
@@ -795,7 +814,7 @@ func (s *flashSaleService) validateCampaignItems(
 				continue
 			}
 			if existing.VariantUuid == nil || incoming.variantUUID == nil || *existing.VariantUuid == *incoming.variantUUID {
-				return nil, utils.NewError(utils.ErrCodeConflict, "Product or variant already belongs to an overlapping flash sale")
+				return nil, utils.NewError(utils.ErrCodeConflict, fmt.Sprintf("%q already belongs to an overlapping flash sale", itemLabel(incoming.productUUID, incoming.variantUUID)))
 			}
 		}
 	}

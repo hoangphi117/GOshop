@@ -238,22 +238,35 @@ export function FlashSales() {
                     sale.status === 'scheduled' || sale.status === 'active'
                   const canDelete =
                     sale.status === 'scheduled' && totalSold === 0
+                  const itemSummary = `${sale.items?.length ?? 0} ${
+                    (sale.items?.length ?? 0) === 1 ? 'item' : 'items'
+                  }${
+                    sale.items?.[0]?.product_name
+                      ? ` · ${sale.items[0].product_name}${
+                          sale.items.length > 1
+                            ? ` +${sale.items.length - 1} more`
+                            : ''
+                        }`
+                      : ''
+                  }`
 
                   return (
                     <TableRow key={sale.uuid}>
-                      <TableCell>
+                      <TableCell className='max-w-[280px]'>
                         <div className='flex items-start gap-2'>
                           <Zap className='mt-0.5 size-4 shrink-0 text-amber-500' />
-                          <div className='min-w-0'>
-                            <div className='font-semibold'>{sale.title}</div>
-                            <div className='text-xs text-muted-foreground'>
-                              {sale.items?.length ?? 0}{' '}
-                              {(sale.items?.length ?? 0) === 1
-                                ? 'item'
-                                : 'items'}
-                              {sale.items?.[0]?.product_name
-                                ? ` · ${sale.items[0].product_name}${sale.items.length > 1 ? ` +${sale.items.length - 1} more` : ''}`
-                                : ''}
+                          <div className='min-w-0 flex-1'>
+                            <div
+                              className='truncate font-semibold'
+                              title={sale.title}
+                            >
+                              {sale.title}
+                            </div>
+                            <div
+                              className='truncate text-xs text-muted-foreground'
+                              title={itemSummary}
+                            >
+                              {itemSummary}
                             </div>
                           </div>
                         </div>
