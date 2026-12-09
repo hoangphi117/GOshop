@@ -388,10 +388,11 @@ func NewOrderReturnUpdatedEvent(eventID, returnUUID, orderUUID, orderNumber stri
 
 // ReturnRestockItem specifies product items and whether they are restocked.
 type ReturnRestockItem struct {
-	ProductID   int32  `json:"product_id"`
-	ProductUUID string `json:"product_uuid,omitempty"`
-	Quantity    int32  `json:"quantity"`
-	Restock     bool   `json:"restock"`
+	ProductID   int32   `json:"product_id"`
+	ProductUUID string  `json:"product_uuid,omitempty"`
+	VariantUUID *string `json:"variant_uuid,omitempty"`
+	Quantity    int32   `json:"quantity"`
+	Restock     bool    `json:"restock"`
 }
 
 // OrderReturnCompletedEvent is published when a return request is completed and warehouse goods are restocked.

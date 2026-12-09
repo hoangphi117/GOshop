@@ -12,13 +12,15 @@ import (
 )
 
 type InventoryStock struct {
-	InventoryID      int64     `json:"inventory_id"`
-	ProductID        *int32    `json:"product_id"`
-	ProductUuid      uuid.UUID `json:"product_uuid"`
-	Quantity         int32     `json:"quantity"`
-	ReservedQuantity int32     `json:"reserved_quantity"`
-	CreatedAt        time.Time `json:"created_at"`
-	UpdatedAt        time.Time `json:"updated_at"`
+	InventoryID      int64       `json:"inventory_id"`
+	ProductID        *int32      `json:"product_id"`
+	ProductUuid      uuid.UUID   `json:"product_uuid"`
+	Quantity         int32       `json:"quantity"`
+	ReservedQuantity int32       `json:"reserved_quantity"`
+	CreatedAt        time.Time   `json:"created_at"`
+	UpdatedAt        time.Time   `json:"updated_at"`
+	VariantUuid      pgtype.UUID `json:"variant_uuid"`
+	VariantID        *int32      `json:"variant_id"`
 }
 
 type StockMovement struct {
@@ -37,4 +39,6 @@ type StockMovement struct {
 	ActorName      *string     `json:"actor_name"`
 	Note           *string     `json:"note"`
 	CreatedAt      time.Time   `json:"created_at"`
+	VariantUuid    pgtype.UUID `json:"variant_uuid"`
+	VariantID      *int32      `json:"variant_id"`
 }

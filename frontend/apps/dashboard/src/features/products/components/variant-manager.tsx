@@ -150,6 +150,7 @@ export function VariantManager({ productUuid }: VariantManagerProps) {
                   <TableHead>SKU</TableHead>
                   <TableHead>Attributes</TableHead>
                   <TableHead className='text-right'>Price</TableHead>
+                  <TableHead className='w-[90px] text-right'>Stock</TableHead>
                   <TableHead className='w-[80px] text-center'>Status</TableHead>
                   <TableHead className='w-[90px] text-right'>Actions</TableHead>
                 </TableRow>
@@ -197,6 +198,20 @@ export function VariantManager({ productUuid }: VariantManagerProps) {
                     </TableCell>
                     <TableCell className='text-right text-xs font-medium'>
                       <div>{formatPrice(v.price)}</div>
+                    </TableCell>
+                    <TableCell className='text-right text-xs font-medium tabular-nums'>
+                      <Badge
+                        variant='outline'
+                        className={`text-[10px] py-0 px-1.5 ${
+                          (v.stock ?? 0) === 0
+                            ? 'bg-red-500/10 text-red-600 border-red-200/80 dark:border-red-900/50'
+                            : (v.stock ?? 0) <= 5
+                              ? 'bg-amber-500/10 text-amber-600 border-amber-200/80 dark:border-amber-900/50'
+                              : 'bg-emerald-500/10 text-emerald-600 border-emerald-200/80 dark:border-emerald-900/50'
+                        }`}
+                      >
+                        {v.stock ?? 0}
+                      </Badge>
                     </TableCell>
                     <TableCell className='text-center'>
                       <Badge

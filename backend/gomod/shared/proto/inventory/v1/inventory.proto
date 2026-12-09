@@ -8,6 +8,7 @@ message StockItem {
   int32 product_id = 1;
   string product_uuid = 2;
   int32 quantity = 3;
+  string variant_uuid = 4;
 }
 
 message ItemStockInfo {
@@ -17,6 +18,7 @@ message ItemStockInfo {
   int32 quantity = 6;
   int32 reserved_quantity = 7;
   int32 available_quantity = 8;
+  string variant_uuid = 9;
 }
 
 message ReserveStockRequest {
@@ -49,6 +51,7 @@ message ReleaseStockResponse {
 message GetStockRequest {
   repeated string product_uuids = 1;
   repeated int32 product_ids = 2;
+  repeated string variant_uuids = 3;
 }
 
 message GetStockResponse {
@@ -69,6 +72,8 @@ message AdjustStockRequest {
   // Absolute stock target; when set, quantity_change is ignored. Optional,
   // because 0 is a meaningful target.
   optional int32 target_quantity = 10;
+  // Optional variant UUID for variant-level stock adjustments.
+  string variant_uuid = 11;
 }
 
 message AdjustStockResponse {

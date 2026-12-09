@@ -8,6 +8,7 @@ export interface ProductVariant {
   attributes?: Record<string, string>
   position?: number
   status?: string
+  stock?: number
   stock_quantity?: number
   size?: string
   color?: string
@@ -522,7 +523,10 @@ export async function getProductVariants(
       `/products/uuid/${encodeURIComponent(productUuid)}/variants?active_only=true`,
       { revalidate: 60 }
     )
-    return res?.data || []
+    return (res?.data || []).map((v) => ({
+      ...v,
+      stock_quantity: v.stock_quantity ?? v.stock,
+    }))
   } catch (err) {
     console.warn(`Failed to fetch variants for product ${productUuid}:`, err)
     return []

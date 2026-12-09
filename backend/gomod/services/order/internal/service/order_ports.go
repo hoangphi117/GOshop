@@ -126,12 +126,14 @@ type CatalogPort interface {
 
 type DeductItem struct {
 	ProductUUID string
+	VariantUUID string
 	Quantity    int32
 }
 
 type RestoreItem struct {
 	ProductID   int32
 	ProductUUID string
+	VariantUUID string
 	Quantity    int32
 }
 

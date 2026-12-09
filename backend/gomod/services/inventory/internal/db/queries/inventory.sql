@@ -1,19 +1,28 @@
 -- name: GetStockByUUID :one
 SELECT * FROM inventory_stocks
-WHERE product_uuid = $1 LIMIT 1;
+WHERE product_uuid = $1 AND variant_uuid IS NULL LIMIT 1;
 
 -- name: GetStockByUUIDs :many
 SELECT * FROM inventory_stocks
-WHERE product_uuid = ANY($1::uuid[])
+WHERE product_uuid = ANY($1::uuid[]) AND variant_uuid IS NULL
 ORDER BY product_uuid ASC;
+
+-- name: GetStockByVariantUUID :one
+SELECT * FROM inventory_stocks
+WHERE product_uuid = $1 AND variant_uuid = $2 LIMIT 1;
+
+-- name: GetStockByVariantUUIDs :many
+SELECT * FROM inventory_stocks
+WHERE variant_uuid = ANY($1::uuid[])
+ORDER BY variant_uuid ASC;
 
 -- name: GetStockByProductID :one
 SELECT * FROM inventory_stocks
-WHERE product_id = $1 LIMIT 1;
+WHERE product_id = $1 AND variant_uuid IS NULL LIMIT 1;
 
 -- name: GetStockByProductIDs :many
 SELECT * FROM inventory_stocks
-WHERE product_id = ANY($1::int[])
+WHERE product_id = ANY($1::int[]) AND variant_uuid IS NULL
 ORDER BY product_id ASC;
 
 -- name: UpsertStockMetadata :one
@@ -27,52 +36,93 @@ SET product_id = COALESCE(EXCLUDED.product_id, inventory_stocks.product_id),
     updated_at = now()
 RETURNING *;
 
+-- name: UpsertVariantStockMetadata :one
+INSERT INTO inventory_stocks (
+    product_id,
+    product_uuid,
+    variant_uuid,
+    quantity
+) VALUES ($1, $2, $3, $4)
+ON CONFLICT (product_uuid, variant_uuid) WHERE variant_uuid IS NOT NULL DO UPDATE
+SET product_id = COALESCE(EXCLUDED.product_id, inventory_stocks.product_id),
+    updated_at = now()
+RETURNING *;
+
 -- name: DeductStockByUUID :one
 UPDATE inventory_stocks
 SET quantity = quantity - $2,
     updated_at = now()
-WHERE product_uuid = $1 AND quantity >= $2
+WHERE product_uuid = $1 AND variant_uuid IS NULL AND quantity >= $2
+RETURNING *;
+
+-- name: DeductVariantStockByUUID :one
+UPDATE inventory_stocks
+SET quantity = quantity - $3,
+    updated_at = now()
+WHERE product_uuid = $1 AND variant_uuid = $2 AND quantity >= $3
 RETURNING *;
 
 -- name: DeductStockByID :one
 UPDATE inventory_stocks
 SET quantity = quantity - $2,
     updated_at = now()
-WHERE product_id = $1 AND quantity >= $2
+WHERE product_id = $1 AND variant_uuid IS NULL AND quantity >= $2
 RETURNING *;
 
 -- name: RestoreStockByUUID :one
 UPDATE inventory_stocks
 SET quantity = quantity + $2,
     updated_at = now()
-WHERE product_uuid = $1
+WHERE product_uuid = $1 AND variant_uuid IS NULL
+RETURNING *;
+
+-- name: RestoreVariantStockByUUID :one
+UPDATE inventory_stocks
+SET quantity = quantity + $3,
+    updated_at = now()
+WHERE product_uuid = $1 AND variant_uuid = $2
 RETURNING *;
 
 -- name: RestoreStockByID :one
 UPDATE inventory_stocks
 SET quantity = quantity + $2,
     updated_at = now()
-WHERE product_id = $1
+WHERE product_id = $1 AND variant_uuid IS NULL
 RETURNING *;
 
 -- name: AdjustStockByUUID :one
 UPDATE inventory_stocks
 SET quantity = quantity + $2,
     updated_at = now()
-WHERE product_uuid = $1 AND (quantity + $2) >= 0
+WHERE product_uuid = $1 AND variant_uuid IS NULL AND (quantity + $2) >= 0
+RETURNING *;
+
+-- name: AdjustVariantStockByUUID :one
+UPDATE inventory_stocks
+SET quantity = quantity + $3,
+    updated_at = now()
+WHERE product_uuid = $1 AND variant_uuid = $2 AND (quantity + $3) >= 0
 RETURNING *;
 
 -- name: SetStockQuantity :one
 UPDATE inventory_stocks
 SET quantity = $2,
     updated_at = now()
-WHERE product_uuid = $1
+WHERE product_uuid = $1 AND variant_uuid IS NULL
+RETURNING *;
+
+-- name: SetVariantStockQuantity :one
+UPDATE inventory_stocks
+SET quantity = $3,
+    updated_at = now()
+WHERE product_uuid = $1 AND variant_uuid = $2
 RETURNING *;
 
 -- name: CreateStockMovement :one
 INSERT INTO stock_movements (
     product_id,
     product_uuid,
+    variant_uuid,
     change_type,
     quantity_change,
     stock_before,
@@ -83,17 +133,22 @@ INSERT INTO stock_movements (
     actor_uuid,
     actor_name,
     note
-) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
 RETURNING *;
 
 -- name: GetMovementByRefAndProductUUID :one
 SELECT * FROM stock_movements
-WHERE reference_type = $1 AND reference_id = $2 AND product_uuid = $3
+WHERE reference_type = $1 AND reference_id = $2 AND product_uuid = $3 AND variant_uuid IS NULL
+LIMIT 1;
+
+-- name: GetMovementByRefAndVariantUUID :one
+SELECT * FROM stock_movements
+WHERE reference_type = $1 AND reference_id = $2 AND variant_uuid = $3
 LIMIT 1;
 
 -- name: GetMovementByRefAndProductID :one
 SELECT * FROM stock_movements
-WHERE reference_type = $1 AND reference_id = $2 AND product_id = $3
+WHERE reference_type = $1 AND reference_id = $2 AND product_id = $3 AND variant_uuid IS NULL
 LIMIT 1;
 
 -- name: ListStockMovements :many
@@ -102,6 +157,7 @@ SELECT
     sm.movement_uuid,
     sm.product_id,
     sm.product_uuid,
+    sm.variant_uuid,
     sm.change_type,
     sm.quantity_change,
     sm.stock_before,
@@ -118,6 +174,9 @@ WHERE (
     sqlc.narg(product_uuid)::uuid IS NULL
     OR sm.product_uuid = sqlc.narg(product_uuid)::uuid
 ) AND (
+    sqlc.narg(variant_uuid)::uuid IS NULL
+    OR sm.variant_uuid = sqlc.narg(variant_uuid)::uuid
+) AND (
     sqlc.narg(change_type)::VARCHAR IS NULL
     OR sm.change_type = sqlc.narg(change_type)::VARCHAR
 ) AND (
@@ -131,6 +190,7 @@ WHERE (
     -- movement reference instead (name search was dropped with the copy).
     sqlc.narg(search)::TEXT IS NULL
     OR sm.product_uuid::TEXT ILIKE '%' || sqlc.narg(search)::TEXT || '%'
+    OR sm.variant_uuid::TEXT ILIKE '%' || sqlc.narg(search)::TEXT || '%'
     OR sm.reference_id ILIKE '%' || sqlc.narg(search)::TEXT || '%'
 )
 ORDER BY sm.created_at DESC
@@ -143,6 +203,9 @@ WHERE (
     sqlc.narg(product_uuid)::uuid IS NULL
     OR sm.product_uuid = sqlc.narg(product_uuid)::uuid
 ) AND (
+    sqlc.narg(variant_uuid)::uuid IS NULL
+    OR sm.variant_uuid = sqlc.narg(variant_uuid)::uuid
+) AND (
     sqlc.narg(change_type)::VARCHAR IS NULL
     OR sm.change_type = sqlc.narg(change_type)::VARCHAR
 ) AND (
@@ -154,13 +217,14 @@ WHERE (
 ) AND (
     sqlc.narg(search)::TEXT IS NULL
     OR sm.product_uuid::TEXT ILIKE '%' || sqlc.narg(search)::TEXT || '%'
+    OR sm.variant_uuid::TEXT ILIKE '%' || sqlc.narg(search)::TEXT || '%'
     OR sm.reference_id ILIKE '%' || sqlc.narg(search)::TEXT || '%'
 );
 
 -- name: ListLowStockProducts :many
 -- Lowest available stock first (available = quantity - reserved).
 SELECT
-    inventory_id, product_id, product_uuid,
+    inventory_id, product_id, product_uuid, variant_uuid,
     (quantity - reserved_quantity)::int AS available_quantity
 FROM inventory_stocks
 WHERE (quantity - reserved_quantity) <= sqlc.arg(threshold)::int

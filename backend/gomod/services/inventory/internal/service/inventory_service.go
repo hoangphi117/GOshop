@@ -25,6 +25,7 @@ type InventoryService interface {
 	LockAndDeductStockWithRef(ctx context.Context, items []dto.DeductItem, refID string, refType string, actorID *int32, actorUUID *string, note *string) (map[string]dto.ItemStockDTO, error)
 	RestoreStockWithRef(ctx context.Context, items []dto.RestoreItem, refID string, refType string, actorID *int32, actorUUID *string, note *string) error
 	GetStock(ctx context.Context, productUUIDs []string, productIDs []int32) ([]dto.ItemStockDTO, error)
+	GetVariantStock(ctx context.Context, variantUUIDs []string) ([]dto.ItemStockDTO, error)
 	ListLowStockProducts(ctx context.Context, threshold, limit int32) ([]dto.ItemStockDTO, int64, error)
 	AdjustStock(ctx context.Context, actorUUID *uuid.UUID, actorName *string, input dto.AdjustStockInput) (*dto.StockMovementDTO, error)
 	ListStockMovements(ctx context.Context, params dto.GetStockMovementsParam) ([]dto.StockMovementDTO, int64, error)
@@ -93,6 +94,45 @@ func fromPgUUID(u pgtype.UUID) *string {
 	return &str
 }
 
+type stockItemKey struct {
+	productUUID uuid.UUID
+	variantUUID *uuid.UUID
+}
+
+func (k stockItemKey) mapKey() string {
+	if k.variantUUID != nil {
+		return k.productUUID.String() + ":" + k.variantUUID.String()
+	}
+	return k.productUUID.String()
+}
+
+// resolveVariantScope checks whether a variant has its own inventory_stocks row.
+// Legacy variants without a dedicated row seamlessly fall back to product-level stock.
+func (s *inventoryService) resolveVariantScope(ctx context.Context, productUUID uuid.UUID, rawVariantUUID *string) (*uuid.UUID, error) {
+	if rawVariantUUID == nil || *rawVariantUUID == "" {
+		return nil, nil
+	}
+	vUUID, err := uuid.Parse(*rawVariantUUID)
+	if err != nil {
+		return nil, utils.NewError(utils.ErrCodeBadRequest, "Invalid variant UUID: "+*rawVariantUUID)
+	}
+	_, err = s.repo.GetStockByVariantUUID(ctx, productUUID, vUUID)
+	if err == nil {
+		return &vUUID, nil
+	}
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+	return nil, utils.WrapError(utils.ErrCodeInternal, "Failed to check variant stock row", err)
+}
+
+func (s *inventoryService) getMovementByRef(ctx context.Context, refType, refID string, productUUID uuid.UUID, variantUUID *uuid.UUID) (sqlc.StockMovement, error) {
+	if variantUUID != nil {
+		return s.repo.GetMovementByRefAndVariantUUID(ctx, refType, refID, *variantUUID)
+	}
+	return s.repo.GetMovementByRefAndProductUUID(ctx, refType, refID, productUUID)
+}
+
 func (s *inventoryService) LockAndDeductStockWithRef(
 	ctx context.Context,
 	items []dto.DeductItem,
@@ -106,25 +146,41 @@ func (s *inventoryService) LockAndDeductStockWithRef(
 		return nil, utils.NewError(utils.ErrCodeBadRequest, "Item list cannot be empty")
 	}
 
-	// Consolidate duplicate products if any
-	consolidatedMap := make(map[string]int32)
+	type consolidatedEntry struct {
+		key      stockItemKey
+		quantity int32
+	}
+
+	// Resolve variant scope and consolidate duplicate (product, variant) pairs.
+	consolidatedMap := make(map[string]*consolidatedEntry)
 	for _, item := range items {
 		if item.Quantity <= 0 {
 			return nil, utils.NewError(utils.ErrCodeBadRequest, "Quantity must be greater than zero")
 		}
-		consolidatedMap[item.ProductUUID] += item.Quantity
+		parsedProductUUID, err := uuid.Parse(item.ProductUUID)
+		if err != nil {
+			return nil, utils.NewError(utils.ErrCodeBadRequest, "Invalid product UUID: "+item.ProductUUID)
+		}
+		effectiveVariant, err := s.resolveVariantScope(ctx, parsedProductUUID, item.VariantUUID)
+		if err != nil {
+			return nil, err
+		}
+		k := stockItemKey{productUUID: parsedProductUUID, variantUUID: effectiveVariant}
+		mk := k.mapKey()
+		if existing, ok := consolidatedMap[mk]; ok {
+			existing.quantity += item.Quantity
+		} else {
+			consolidatedMap[mk] = &consolidatedEntry{key: k, quantity: item.Quantity}
+		}
 	}
 
-	sortedItems := make([]dto.DeductItem, 0, len(consolidatedMap))
-	for pUUID, qty := range consolidatedMap {
-		sortedItems = append(sortedItems, dto.DeductItem{
-			ProductUUID: pUUID,
-			Quantity:    qty,
-		})
+	sortedItems := make([]consolidatedEntry, 0, len(consolidatedMap))
+	for _, entry := range consolidatedMap {
+		sortedItems = append(sortedItems, *entry)
 	}
-	// Sort by ProductUUID to prevent deadlocks
+	// Sort deterministically by composite key to prevent deadlocks.
 	sort.Slice(sortedItems, func(i, j int) bool {
-		return sortedItems[i].ProductUUID < sortedItems[j].ProductUUID
+		return sortedItems[i].key.mapKey() < sortedItems[j].key.mapKey()
 	})
 
 	var defaultRefID *string
@@ -149,28 +205,31 @@ func (s *inventoryService) LockAndDeductStockWithRef(
 	if refID != "" && refType != "" {
 		allAlreadyDeducted := true
 		for _, item := range sortedItems {
-			parsedUUID, err := uuid.Parse(item.ProductUUID)
-			if err != nil {
-				return nil, utils.NewError(utils.ErrCodeBadRequest, "Invalid product UUID: "+item.ProductUUID)
-			}
 			// Tombstone check: if cancellation/release arrived before reserve
-			tombstone, tErr := s.repo.GetMovementByRefAndProductUUID(ctx, "order_cancelled", refID, parsedUUID)
+			tombstone, tErr := s.getMovementByRef(ctx, "order_cancelled", refID, item.key.productUUID, item.key.variantUUID)
 			if tErr == nil && tombstone.MovementID > 0 {
-				logger.Log.Warn().Str("ref_id", refID).Str("product_uuid", item.ProductUUID).Msg("Reservation rejected: cancellation tombstone found")
+				logger.Log.Warn().Str("ref_id", refID).Str("stock_key", item.key.mapKey()).Msg("Reservation rejected: cancellation tombstone found")
 				return nil, utils.NewError(utils.ErrCodeConflict, "Reservation rejected: order cancelled prior to stock deduction (tombstone hit)")
 			}
 
-			existingMovement, err := s.repo.GetMovementByRefAndProductUUID(ctx, refType, refID, parsedUUID)
+			existingMovement, err := s.getMovementByRef(ctx, refType, refID, item.key.productUUID, item.key.variantUUID)
 			if err == nil && existingMovement.MovementID > 0 {
-				stockRow, sErr := s.repo.GetStockByUUID(ctx, parsedUUID)
+				var stockRow sqlc.InventoryStock
+				var sErr error
+				if item.key.variantUUID != nil {
+					stockRow, sErr = s.repo.GetStockByVariantUUID(ctx, item.key.productUUID, *item.key.variantUUID)
+				} else {
+					stockRow, sErr = s.repo.GetStockByUUID(ctx, item.key.productUUID)
+				}
 				if sErr == nil {
 					pID := int32(0)
 					if stockRow.ProductID != nil {
 						pID = *stockRow.ProductID
 					}
-					resultMap[item.ProductUUID] = dto.ItemStockDTO{
+					resultMap[item.key.mapKey()] = dto.ItemStockDTO{
 						ProductID:         pID,
 						ProductUUID:       stockRow.ProductUuid.String(),
+						VariantUUID:       fromPgUUID(stockRow.VariantUuid),
 						Quantity:          stockRow.Quantity,
 						ReservedQuantity:  stockRow.ReservedQuantity,
 						AvailableQuantity: stockRow.Quantity - stockRow.ReservedQuantity,
@@ -198,27 +257,27 @@ func (s *inventoryService) LockAndDeductStockWithRef(
 	}()
 
 	for _, item := range sortedItems {
-		parsedUUID, err := uuid.Parse(item.ProductUUID)
-		if err != nil {
-			return nil, utils.NewError(utils.ErrCodeBadRequest, "Invalid product UUID: "+item.ProductUUID)
+		var updatedStockRow sqlc.InventoryStock
+		if item.key.variantUUID != nil {
+			updatedStockRow, err = s.repo.DeductVariantStockByUUID(ctx, tx, item.key.productUUID, *item.key.variantUUID, item.quantity)
+		} else {
+			updatedStockRow, err = s.repo.DeductStockByUUID(ctx, tx, item.key.productUUID, item.quantity)
 		}
-
-		// Atomic decrement directly on tx
-		updatedStockRow, err := s.repo.DeductStockByUUID(ctx, tx, parsedUUID, item.Quantity)
 		if err != nil {
 			if errors.Is(err, pgx.ErrNoRows) {
-				return nil, utils.NewError(utils.ErrCodeBadRequest, fmt.Sprintf("insufficient stock for product: %s", item.ProductUUID))
+				return nil, utils.NewError(utils.ErrCodeBadRequest, fmt.Sprintf("insufficient stock for product: %s", item.key.mapKey()))
 			}
-			return nil, utils.WrapError(utils.ErrCodeInternal, "Failed to deduct stock for product: "+item.ProductUUID, err)
+			return nil, utils.WrapError(utils.ErrCodeInternal, "Failed to deduct stock for product: "+item.key.mapKey(), err)
 		}
 
 		// Record stock movement on tx
 		_, err = s.repo.CreateStockMovement(ctx, tx, sqlc.CreateStockMovementParams{
 			ProductID:      updatedStockRow.ProductID,
-			ProductUuid:    parsedUUID,
+			ProductUuid:    item.key.productUUID,
+			VariantUuid:    toPgUUID(item.key.variantUUID),
 			ChangeType:     "ORDER_PLACED",
-			QuantityChange: -item.Quantity,
-			StockBefore:    updatedStockRow.Quantity + item.Quantity,
+			QuantityChange: -item.quantity,
+			StockBefore:    updatedStockRow.Quantity + item.quantity,
 			StockAfter:     updatedStockRow.Quantity,
 			ReferenceID:    defaultRefID,
 			ReferenceType:  defaultRefType,
@@ -230,7 +289,7 @@ func (s *inventoryService) LockAndDeductStockWithRef(
 		if err != nil {
 			var pgErr *pgconn.PgError
 			if errors.As(err, &pgErr) && pgErr.Code == "23505" {
-				return nil, utils.NewError(utils.ErrCodeConflict, fmt.Sprintf("Stock already deducted for reference %s and product %s", refID, item.ProductUUID))
+				return nil, utils.NewError(utils.ErrCodeConflict, fmt.Sprintf("Stock already deducted for reference %s and product %s", refID, item.key.mapKey()))
 			}
 			return nil, utils.WrapError(utils.ErrCodeInternal, "Failed to record stock movement", err)
 		}
@@ -239,9 +298,10 @@ func (s *inventoryService) LockAndDeductStockWithRef(
 		if updatedStockRow.ProductID != nil {
 			pID = *updatedStockRow.ProductID
 		}
-		resultMap[item.ProductUUID] = dto.ItemStockDTO{
+		resultMap[item.key.mapKey()] = dto.ItemStockDTO{
 			ProductID:         pID,
 			ProductUUID:       updatedStockRow.ProductUuid.String(),
+			VariantUUID:       fromPgUUID(updatedStockRow.VariantUuid),
 			Quantity:          updatedStockRow.Quantity,
 			ReservedQuantity:  updatedStockRow.ReservedQuantity,
 			AvailableQuantity: updatedStockRow.Quantity - updatedStockRow.ReservedQuantity,
@@ -250,11 +310,15 @@ func (s *inventoryService) LockAndDeductStockWithRef(
 		// Low stock alert via broker. The catalog owns the product name, so
 		// the alert carries identifiers and the notification resolves them.
 		if s.broker != nil && updatedStockRow.Quantity <= 5 {
-			if err := s.broker.PublishTopic(ctx, events.RoutingKeyInventoryStockLow, map[string]any{
+			payload := map[string]any{
 				"product_id":   pID,
 				"product_uuid": updatedStockRow.ProductUuid.String(),
 				"stock":        updatedStockRow.Quantity,
-			}); err != nil {
+			}
+			if item.key.variantUUID != nil {
+				payload["variant_uuid"] = item.key.variantUUID.String()
+			}
+			if err := s.broker.PublishTopic(ctx, events.RoutingKeyInventoryStockLow, payload); err != nil {
 				logger.Log.Warn().Err(err).Msg("Failed to publish stock low event")
 			}
 		}
@@ -280,8 +344,13 @@ func (s *inventoryService) RestoreStockWithRef(
 		return nil
 	}
 
+	type restoreEntry struct {
+		key      stockItemKey
+		quantity int32
+	}
+
 	// Consolidate duplicates
-	consolidatedUUIDMap := make(map[string]int32)
+	consolidatedUUIDMap := make(map[string]*restoreEntry)
 	consolidatedIDMap := make(map[int32]int32)
 
 	for _, item := range items {
@@ -289,11 +358,33 @@ func (s *inventoryService) RestoreStockWithRef(
 			continue
 		}
 		if item.ProductUUID != "" {
-			consolidatedUUIDMap[item.ProductUUID] += item.Quantity
+			parsedUUID, err := uuid.Parse(item.ProductUUID)
+			if err != nil {
+				continue
+			}
+			effectiveVariant, err := s.resolveVariantScope(ctx, parsedUUID, item.VariantUUID)
+			if err != nil {
+				return err
+			}
+			k := stockItemKey{productUUID: parsedUUID, variantUUID: effectiveVariant}
+			mk := k.mapKey()
+			if existing, ok := consolidatedUUIDMap[mk]; ok {
+				existing.quantity += item.Quantity
+			} else {
+				consolidatedUUIDMap[mk] = &restoreEntry{key: k, quantity: item.Quantity}
+			}
 		} else if item.ProductID > 0 {
 			consolidatedIDMap[item.ProductID] += item.Quantity
 		}
 	}
+
+	sortedRestoreEntries := make([]restoreEntry, 0, len(consolidatedUUIDMap))
+	for _, entry := range consolidatedUUIDMap {
+		sortedRestoreEntries = append(sortedRestoreEntries, *entry)
+	}
+	sort.Slice(sortedRestoreEntries, func(i, j int) bool {
+		return sortedRestoreEntries[i].key.mapKey() < sortedRestoreEntries[j].key.mapKey()
+	})
 
 	var defaultRefID *string
 	if refID != "" {
@@ -326,37 +417,37 @@ func (s *inventoryService) RestoreStockWithRef(
 
 	legacyRefID := LegacyRestoreRefIDFromContext(ctx)
 
-	// 1. Process items with ProductUUID
-	for pUUIDStr, qty := range consolidatedUUIDMap {
-		parsedUUID, err := uuid.Parse(pUUIDStr)
-		if err != nil {
-			continue
-		}
+	// 1. Process items with ProductUUID (and optional VariantUUID)
+	for _, entry := range sortedRestoreEntries {
+		parsedUUID := entry.key.productUUID
+		variantUUID := entry.key.variantUUID
+		stockKey := entry.key.mapKey()
+		qty := entry.quantity
 
 		// Idempotency check (primary ref, tombstone ref_type, and legacy fallback ref)
 		if refID != "" && refType != "" {
-			existing, err := s.repo.GetMovementByRefAndProductUUID(ctx, refType, refID, parsedUUID)
+			existing, err := s.getMovementByRef(ctx, refType, refID, parsedUUID, variantUUID)
 			if err == nil && existing.MovementID > 0 {
-				logger.Log.Info().Msgf("Idempotent restore hit for ref %s product %s", refID, pUUIDStr)
+				logger.Log.Info().Msgf("Idempotent restore hit for ref %s stock %s", refID, stockKey)
 				continue
 			}
 			if refType != "order_cancelled" {
-				tombExisting, tErr := s.repo.GetMovementByRefAndProductUUID(ctx, "order_cancelled", refID, parsedUUID)
+				tombExisting, tErr := s.getMovementByRef(ctx, "order_cancelled", refID, parsedUUID, variantUUID)
 				if tErr == nil && tombExisting.MovementID > 0 {
-					logger.Log.Info().Msgf("Idempotent tombstone hit for ref %s product %s", refID, pUUIDStr)
+					logger.Log.Info().Msgf("Idempotent tombstone hit for ref %s stock %s", refID, stockKey)
 					continue
 				}
 			}
 			if legacyRefID != "" && legacyRefID != refID {
-				legExisting, lErr := s.repo.GetMovementByRefAndProductUUID(ctx, refType, legacyRefID, parsedUUID)
+				legExisting, lErr := s.getMovementByRef(ctx, refType, legacyRefID, parsedUUID, variantUUID)
 				if lErr == nil && legExisting.MovementID > 0 {
-					logger.Log.Info().Msgf("Idempotent restore hit for legacy ref %s product %s", legacyRefID, pUUIDStr)
+					logger.Log.Info().Msgf("Idempotent restore hit for legacy ref %s stock %s", legacyRefID, stockKey)
 					continue
 				}
 				if refType != "order_cancelled" {
-					legTomb, ltErr := s.repo.GetMovementByRefAndProductUUID(ctx, "order_cancelled", legacyRefID, parsedUUID)
+					legTomb, ltErr := s.getMovementByRef(ctx, "order_cancelled", legacyRefID, parsedUUID, variantUUID)
 					if ltErr == nil && legTomb.MovementID > 0 {
-						logger.Log.Info().Msgf("Idempotent tombstone hit for legacy ref %s product %s", legacyRefID, pUUIDStr)
+						logger.Log.Info().Msgf("Idempotent tombstone hit for legacy ref %s stock %s", legacyRefID, stockKey)
 						continue
 					}
 				}
@@ -365,17 +456,18 @@ func (s *inventoryService) RestoreStockWithRef(
 
 		// Verify prior deduction movement exists before restoring to prevent phantom stock inflation
 		if (refType == "order" || refType == "order_cancelled" || refType == "order_cancel") && refID != "" {
-			deducted, dErr := s.repo.GetMovementByRefAndProductUUID(ctx, "order", refID, parsedUUID)
+			deducted, dErr := s.getMovementByRef(ctx, "order", refID, parsedUUID, variantUUID)
 			if (dErr != nil || deducted.MovementID == 0) && legacyRefID != "" && legacyRefID != refID {
-				deducted, dErr = s.repo.GetMovementByRefAndProductUUID(ctx, "order", legacyRefID, parsedUUID)
+				deducted, dErr = s.getMovementByRef(ctx, "order", legacyRefID, parsedUUID, variantUUID)
 			}
 			if dErr != nil || deducted.MovementID == 0 {
-				logger.Log.Info().Msgf("No prior deduction found for ref %s product %s, recording cancellation tombstone", refID, pUUIDStr)
+				logger.Log.Info().Msgf("No prior deduction found for ref %s stock %s, recording cancellation tombstone", refID, stockKey)
 				tombType := "order_cancelled"
 				tombNote := "Cancellation tombstone: release before reserve"
 				_, _ = s.repo.CreateStockMovement(ctx, tx, sqlc.CreateStockMovementParams{
 					ProductID:      nil,
 					ProductUuid:    parsedUUID,
+					VariantUuid:    toPgUUID(variantUUID),
 					ChangeType:     "ORDER_CANCELLED",
 					QuantityChange: 0,
 					StockBefore:    0,
@@ -391,14 +483,20 @@ func (s *inventoryService) RestoreStockWithRef(
 			}
 		}
 
-		updatedStock, err := s.repo.RestoreStockByUUID(ctx, tx, parsedUUID, qty)
+		var updatedStock sqlc.InventoryStock
+		if variantUUID != nil {
+			updatedStock, err = s.repo.RestoreVariantStockByUUID(ctx, tx, parsedUUID, *variantUUID, qty)
+		} else {
+			updatedStock, err = s.repo.RestoreStockByUUID(ctx, tx, parsedUUID, qty)
+		}
 		if err != nil {
-			return utils.WrapError(utils.ErrCodeInternal, "Failed to restore stock for product: "+pUUIDStr, err)
+			return utils.WrapError(utils.ErrCodeInternal, "Failed to restore stock for product: "+stockKey, err)
 		}
 
 		_, err = s.repo.CreateStockMovement(ctx, tx, sqlc.CreateStockMovementParams{
 			ProductID:      updatedStock.ProductID,
 			ProductUuid:    parsedUUID,
+			VariantUuid:    toPgUUID(variantUUID),
 			ChangeType:     changeType,
 			QuantityChange: qty,
 			StockBefore:    updatedStock.Quantity - qty,
@@ -570,6 +668,41 @@ func (s *inventoryService) GetStock(ctx context.Context, productUUIDs []string, 
 	return result, nil
 }
 
+func (s *inventoryService) GetVariantStock(ctx context.Context, variantUUIDs []string) ([]dto.ItemStockDTO, error) {
+	if len(variantUUIDs) == 0 {
+		return nil, nil
+	}
+	uuids := make([]uuid.UUID, 0, len(variantUUIDs))
+	for _, uStr := range variantUUIDs {
+		if u, err := uuid.Parse(uStr); err == nil {
+			uuids = append(uuids, u)
+		}
+	}
+	if len(uuids) == 0 {
+		return nil, nil
+	}
+	rows, err := s.repo.GetStockByVariantUUIDs(ctx, uuids)
+	if err != nil {
+		return nil, utils.WrapError(utils.ErrCodeInternal, "Failed to get stock by variant UUIDs", err)
+	}
+	result := make([]dto.ItemStockDTO, 0, len(rows))
+	for _, r := range rows {
+		pID := int32(0)
+		if r.ProductID != nil {
+			pID = *r.ProductID
+		}
+		result = append(result, dto.ItemStockDTO{
+			ProductID:         pID,
+			ProductUUID:       r.ProductUuid.String(),
+			VariantUUID:       fromPgUUID(r.VariantUuid),
+			Quantity:          r.Quantity,
+			ReservedQuantity:  r.ReservedQuantity,
+			AvailableQuantity: r.Quantity - r.ReservedQuantity,
+		})
+	}
+	return result, nil
+}
+
 // ListLowStockProducts returns the products with the lowest available stock
 // (available = quantity - reserved) at or below the threshold, plus the total
 // number of products matching the threshold. Consumed by analytics alerts.
@@ -614,13 +747,26 @@ func (s *inventoryService) AdjustStock(
 		return nil, utils.NewError(utils.ErrCodeBadRequest, "Invalid product UUID format")
 	}
 
+	var variantUUID *uuid.UUID
+	if input.VariantUUID != nil && *input.VariantUUID != "" {
+		parsedV, vErr := uuid.Parse(*input.VariantUUID)
+		if vErr != nil {
+			return nil, utils.NewError(utils.ErrCodeBadRequest, "Invalid variant UUID format")
+		}
+		variantUUID = &parsedV
+	}
+
+	if input.TargetQuantity == nil && input.QuantityChange == 0 {
+		return nil, utils.NewError(utils.ErrCodeBadRequest, "Either target_quantity or non-zero quantity_change is required")
+	}
+
 	// Idempotency: a caller-supplied reference means a retry must not apply the
 	// delta twice. Return the movement already recorded for that reference.
 	// Only INITIAL_STOCK honours it; other change types keep the manual path.
 	refID := ""
 	if input.ChangeType == "INITIAL_STOCK" && input.ReferenceID != nil && *input.ReferenceID != "" {
 		refID = *input.ReferenceID
-		if existing, gErr := s.repo.GetMovementByRefAndProductUUID(ctx, "INITIAL_STOCK", refID, productUUID); gErr == nil && existing.MovementID > 0 {
+		if existing, gErr := s.getMovementByRef(ctx, "INITIAL_STOCK", refID, productUUID, variantUUID); gErr == nil && existing.MovementID > 0 {
 			logger.Log.Info().Str("reference_id", refID).Str("product_uuid", productUUID.String()).Msg("Idempotent stock adjustment hit")
 			return s.movementToDTO(ctx, &existing), nil
 		}
@@ -634,20 +780,41 @@ func (s *inventoryService) AdjustStock(
 		_ = tx.Rollback(ctx)
 	}()
 
-	stockRow, err := s.repo.GetStockByUUID(ctx, productUUID)
-	if err != nil {
-		if errors.Is(err, pgx.ErrNoRows) {
-			createdRow, createErr := s.repo.UpsertStockMetadata(ctx, tx, sqlc.UpsertStockMetadataParams{
-				ProductUuid: productUUID,
-				ProductID:   input.ProductID,
-				Quantity:    0,
-			})
-			if createErr != nil {
-				return nil, utils.WrapError(utils.ErrCodeInternal, "Failed to initialize product stock row", createErr)
+	var stockRow sqlc.InventoryStock
+	if variantUUID != nil {
+		stockRow, err = s.repo.GetStockByVariantUUID(ctx, productUUID, *variantUUID)
+		if err != nil {
+			if errors.Is(err, pgx.ErrNoRows) {
+				createdRow, createErr := s.repo.UpsertVariantStockMetadata(ctx, tx, sqlc.UpsertVariantStockMetadataParams{
+					ProductUuid: productUUID,
+					VariantUuid: toPgUUID(variantUUID),
+					ProductID:   input.ProductID,
+					Quantity:    0,
+				})
+				if createErr != nil {
+					return nil, utils.WrapError(utils.ErrCodeInternal, "Failed to initialize variant stock row", createErr)
+				}
+				stockRow = createdRow
+			} else {
+				return nil, utils.WrapError(utils.ErrCodeInternal, "Failed to fetch variant stock", err)
 			}
-			stockRow = createdRow
-		} else {
-			return nil, utils.WrapError(utils.ErrCodeInternal, "Failed to fetch stock", err)
+		}
+	} else {
+		stockRow, err = s.repo.GetStockByUUID(ctx, productUUID)
+		if err != nil {
+			if errors.Is(err, pgx.ErrNoRows) {
+				createdRow, createErr := s.repo.UpsertStockMetadata(ctx, tx, sqlc.UpsertStockMetadataParams{
+					ProductUuid: productUUID,
+					ProductID:   input.ProductID,
+					Quantity:    0,
+				})
+				if createErr != nil {
+					return nil, utils.WrapError(utils.ErrCodeInternal, "Failed to initialize product stock row", createErr)
+				}
+				stockRow = createdRow
+			} else {
+				return nil, utils.WrapError(utils.ErrCodeInternal, "Failed to fetch stock", err)
+			}
 		}
 	}
 
@@ -655,7 +822,13 @@ func (s *inventoryService) AdjustStock(
 	// Absolute-set path: one UPDATE decides the final value inside this
 	// transaction, so two concurrent admins cannot lose each other's change.
 	if input.TargetQuantity != nil {
-		updatedRow, aErr := s.repo.SetStockQuantity(ctx, tx, productUUID, *input.TargetQuantity)
+		var updatedRow sqlc.InventoryStock
+		var aErr error
+		if variantUUID != nil {
+			updatedRow, aErr = s.repo.SetVariantStockQuantity(ctx, tx, productUUID, *variantUUID, *input.TargetQuantity)
+		} else {
+			updatedRow, aErr = s.repo.SetStockQuantity(ctx, tx, productUUID, *input.TargetQuantity)
+		}
 		if aErr != nil {
 			var pgErr *pgconn.PgError
 			if errors.As(aErr, &pgErr) && pgErr.Code == "23514" {
@@ -665,16 +838,20 @@ func (s *inventoryService) AdjustStock(
 		}
 		change := updatedRow.Quantity - currentStock
 		if change == 0 {
+			if commitErr := tx.Commit(ctx); commitErr != nil {
+				return nil, utils.WrapError(utils.ErrCodeInternal, "Failed to commit stock initialization", commitErr)
+			}
 			return s.movementToDTO(ctx, &sqlc.StockMovement{
 				ProductID:     stockRow.ProductID,
 				ProductUuid:   productUUID,
+				VariantUuid:   toPgUUID(variantUUID),
 				ChangeType:    input.ChangeType,
 				ReferenceType: ptr("manual"),
 				StockBefore:   currentStock,
 				StockAfter:    currentStock,
 			}), nil
 		}
-		return s.recordAdjustment(ctx, tx, stockRow, productUUID, currentStock, updatedRow.Quantity, actorUUID, actorName, input, refID)
+		return s.recordAdjustment(ctx, tx, stockRow, productUUID, variantUUID, currentStock, updatedRow.Quantity, actorUUID, actorName, input, refID)
 	}
 
 	newStock := currentStock + input.QuantityChange
@@ -685,11 +862,16 @@ func (s *inventoryService) AdjustStock(
 		)
 	}
 
-	updatedRow, err := s.repo.AdjustStockByUUID(ctx, tx, productUUID, input.QuantityChange)
+	var updatedRow sqlc.InventoryStock
+	if variantUUID != nil {
+		updatedRow, err = s.repo.AdjustVariantStockByUUID(ctx, tx, productUUID, *variantUUID, input.QuantityChange)
+	} else {
+		updatedRow, err = s.repo.AdjustStockByUUID(ctx, tx, productUUID, input.QuantityChange)
+	}
 	if err != nil {
 		return nil, utils.WrapError(utils.ErrCodeInternal, "Failed to adjust stock", err)
 	}
-	return s.recordAdjustment(ctx, tx, stockRow, productUUID, currentStock, updatedRow.Quantity, actorUUID, actorName, input, refID)
+	return s.recordAdjustment(ctx, tx, stockRow, productUUID, variantUUID, currentStock, updatedRow.Quantity, actorUUID, actorName, input, refID)
 }
 
 // ptr is a local helper so literal pointers stay readable inline.
@@ -703,6 +885,7 @@ func (s *inventoryService) recordAdjustment(
 	tx pgx.Tx,
 	stockRow sqlc.InventoryStock,
 	productUUID uuid.UUID,
+	variantUUID *uuid.UUID,
 	currentStock int32,
 	newStock int32,
 	actorUUID *uuid.UUID,
@@ -719,6 +902,7 @@ func (s *inventoryService) recordAdjustment(
 	movement, err := s.repo.CreateStockMovement(ctx, tx, sqlc.CreateStockMovementParams{
 		ProductID:      stockRow.ProductID,
 		ProductUuid:    productUUID,
+		VariantUuid:    toPgUUID(variantUUID),
 		ChangeType:     input.ChangeType,
 		QuantityChange: newStock - currentStock,
 		StockBefore:    currentStock,
@@ -735,7 +919,7 @@ func (s *inventoryService) recordAdjustment(
 		var pgErr *pgconn.PgError
 		if refID != "" && errors.As(err, &pgErr) && pgErr.Code == "23505" {
 			logger.Log.Info().Str("reference_id", refID).Msg("Stock adjustment race lost; returning existing movement")
-			if existing, gErr := s.repo.GetMovementByRefAndProductUUID(ctx, refType, refID, productUUID); gErr == nil && existing.MovementID > 0 {
+			if existing, gErr := s.getMovementByRef(ctx, refType, refID, productUUID, variantUUID); gErr == nil && existing.MovementID > 0 {
 				return s.movementToDTO(ctx, &existing), nil
 			}
 		}
@@ -753,11 +937,15 @@ func (s *inventoryService) recordAdjustment(
 		if stockRow.ProductID != nil {
 			pID = *stockRow.ProductID
 		}
-		if err := s.broker.PublishTopic(ctx, events.RoutingKeyInventoryStockLow, map[string]any{
+		payload := map[string]any{
 			"product_id":   pID,
 			"product_uuid": productUUID.String(),
 			"stock":        newStock,
-		}); err != nil {
+		}
+		if variantUUID != nil {
+			payload["variant_uuid"] = variantUUID.String()
+		}
+		if err := s.broker.PublishTopic(ctx, events.RoutingKeyInventoryStockLow, payload); err != nil {
 			logger.Log.Warn().Err(err).Msg("Failed to publish stock low event")
 		}
 	}
@@ -773,6 +961,7 @@ func (s *inventoryService) movementToDTO(_ context.Context, m *sqlc.StockMovemen
 		MovementUUID:   m.MovementUuid.String(),
 		ProductID:      m.ProductID,
 		ProductUUID:    m.ProductUuid.String(),
+		VariantUUID:    fromPgUUID(m.VariantUuid),
 		ChangeType:     m.ChangeType,
 		QuantityChange: m.QuantityChange,
 		StockBefore:    m.StockBefore,
@@ -805,6 +994,13 @@ func (s *inventoryService) ListStockMovements(ctx context.Context, params dto.Ge
 		}
 	}
 
+	var variantUUIDParam pgtype.UUID
+	if params.VariantUUID != nil && *params.VariantUUID != "" {
+		if parsed, err := uuid.Parse(*params.VariantUUID); err == nil {
+			variantUUIDParam = pgtype.UUID{Bytes: parsed, Valid: true}
+		}
+	}
+
 	var fromDateParam pgtype.Timestamptz
 	if params.FromDate != nil && *params.FromDate != "" {
 		if t, err := time.Parse(time.RFC3339, *params.FromDate); err == nil {
@@ -825,6 +1021,7 @@ func (s *inventoryService) ListStockMovements(ctx context.Context, params dto.Ge
 
 	count, err := s.repo.CountStockMovements(ctx, sqlc.CountStockMovementsParams{
 		ProductUuid: productUUIDParam,
+		VariantUuid: variantUUIDParam,
 		ChangeType:  params.ChangeType,
 		FromDate:    fromDateParam,
 		ToDate:      toDateParam,
@@ -836,6 +1033,7 @@ func (s *inventoryService) ListStockMovements(ctx context.Context, params dto.Ge
 
 	rows, err := s.repo.ListStockMovements(ctx, sqlc.ListStockMovementsParams{
 		ProductUuid: productUUIDParam,
+		VariantUuid: variantUUIDParam,
 		ChangeType:  params.ChangeType,
 		FromDate:    fromDateParam,
 		ToDate:      toDateParam,
@@ -854,6 +1052,7 @@ func (s *inventoryService) ListStockMovements(ctx context.Context, params dto.Ge
 			MovementUUID:   r.MovementUuid.String(),
 			ProductID:      r.ProductID,
 			ProductUUID:    r.ProductUuid.String(),
+			VariantUUID:    fromPgUUID(r.VariantUuid),
 			ChangeType:     r.ChangeType,
 			QuantityChange: r.QuantityChange,
 			StockBefore:    r.StockBefore,

@@ -38,6 +38,7 @@ const variantFormSchema = z.object({
   sku: z.string().min(1, 'SKU is required').max(100),
   title: z.string().min(1, 'Title is required').max(255),
   price: z.number().min(0.01, 'Price must be greater than 0'),
+  stock: z.number().int().min(0, 'Stock must be 0 or greater'),
   compare_at_price: z.number().optional(),
   image_url: z.string().optional(),
   position: z.number().int().min(0),
@@ -75,6 +76,7 @@ export function VariantDialog({
       sku: '',
       title: '',
       price: 0,
+      stock: 0,
       compare_at_price: undefined,
       image_url: '',
       position: 0,
@@ -88,6 +90,7 @@ export function VariantDialog({
         sku: variant.sku,
         title: variant.title,
         price: variant.price,
+        stock: variant.stock ?? 0,
         compare_at_price: variant.compare_at_price ?? undefined,
         image_url: variant.image_url || '',
         position: variant.position,
@@ -104,6 +107,7 @@ export function VariantDialog({
         sku: '',
         title: '',
         price: 0,
+        stock: 0,
         compare_at_price: undefined,
         image_url: '',
         position: 0,
@@ -141,6 +145,7 @@ export function VariantDialog({
         sku: values.sku.trim(),
         title: values.title.trim(),
         price: Number(values.price),
+        stock: Number(values.stock),
         compare_at_price: values.compare_at_price ? Number(values.compare_at_price) : undefined,
         image_url: values.image_url?.trim() || undefined,
         attributes: attrMap,
@@ -228,7 +233,7 @@ export function VariantDialog({
                     <FormControl>
                       <Input
                         type='number'
-                        step='1000'
+                        step='any'
                         placeholder='150000'
                         {...field}
                         onChange={(e) => field.onChange(parseFloat(e.target.value) || 0)}
@@ -239,7 +244,26 @@ export function VariantDialog({
                 )}
               />
 
-
+              <FormField
+                control={form.control}
+                name='stock'
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Stock *</FormLabel>
+                    <FormControl>
+                      <Input
+                        type='number'
+                        min={0}
+                        step={1}
+                        placeholder='0'
+                        {...field}
+                        onChange={(e) => field.onChange(parseInt(e.target.value, 10) || 0)}
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
             </div>
 
             <div className='grid grid-cols-1 sm:grid-cols-2 gap-4'>

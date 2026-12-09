@@ -49,6 +49,7 @@ const (
 // SagaDeductItem stores product mapping for stock deduction and compensation.
 type SagaDeductItem struct {
 	ProductUUID string `json:"product_uuid"`
+	VariantUUID string `json:"variant_uuid,omitempty"`
 	ProductID   int32  `json:"product_id"`
 	Quantity    int32  `json:"quantity"`
 }
@@ -461,12 +462,18 @@ func (s *orderSagaOrchestrator) ExecuteCheckoutSaga(
 		}
 		totalWeight += itemWeight * int(item.Quantity)
 
+		itemVariantUUID := ""
+		if item.VariantUUID != nil {
+			itemVariantUUID = strings.TrimSpace(*item.VariantUUID)
+		}
 		deductItems[i] = DeductItem{
 			ProductUUID: item.ProductUUID,
+			VariantUUID: itemVariantUUID,
 			Quantity:    item.Quantity,
 		}
 		sagaDeductItems[i] = SagaDeductItem{
 			ProductUUID: item.ProductUUID,
+			VariantUUID: itemVariantUUID,
 			ProductID:   p.ProductID,
 			Quantity:    item.Quantity,
 		}
@@ -859,6 +866,7 @@ func (s *orderSagaOrchestrator) CompensateSaga(ctx context.Context, orderUUID uu
 			restoreItems[i] = RestoreItem{
 				ProductID:   it.ProductID,
 				ProductUUID: it.ProductUUID,
+				VariantUUID: it.VariantUUID,
 				Quantity:    it.Quantity,
 			}
 		}

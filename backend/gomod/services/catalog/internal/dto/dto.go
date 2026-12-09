@@ -22,6 +22,7 @@ type ProductVariantDTO struct {
 	Attributes     map[string]string `json:"attributes"`
 	Position       int32             `json:"position"`
 	Status         string            `json:"status"`
+	Stock          int32             `json:"stock"`
 	CreatedAt      string            `json:"created_at"`
 	UpdatedAt      string            `json:"updated_at"`
 }
@@ -47,6 +48,7 @@ type CreateVariantInput struct {
 	Attributes     map[string]string `json:"attributes"`
 	Position       int32             `json:"position" binding:"gte=0"`
 	Status         int32             `json:"status" binding:"omitempty,oneof=1 2"`
+	Stock          *int32            `json:"stock" binding:"omitempty,gte=0"`
 }
 
 // UpdateVariantInput is the request body for PUT /products/:uuid/variants/:variantUUID.
@@ -60,6 +62,7 @@ type UpdateVariantInput struct {
 	Attributes     map[string]string `json:"attributes"`
 	Position       *int32            `json:"position" binding:"omitempty,gte=0"`
 	Status         *int32            `json:"status" binding:"omitempty,oneof=1 2"`
+	Stock          *int32            `json:"stock" binding:"omitempty,gte=0"`
 }
 
 // MapVariantToDTO converts a ProductVariant DB model to DTO.

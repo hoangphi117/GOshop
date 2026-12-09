@@ -8,6 +8,8 @@ import (
 	catalogsqlc "goshop/services/catalog/internal/db/sqlc"
 	"goshop/services/catalog/internal/dto"
 	"goshop/services/catalog/internal/repository"
+	inventorycontract "goshop/services/inventory/contract"
+	"goshop/shared/pkg/logger"
 	"goshop/shared/pkg/utils"
 
 	"github.com/google/uuid"
@@ -54,6 +56,22 @@ func (s *catalogService) CreateVariant(ctx context.Context, productUUID uuid.UUI
 	}
 
 	result := dto.MapVariantToDTO(v)
+	if input.Stock != nil && s.inventoryClient != nil {
+		refID := "variant-init-" + v.VariantUuid.String()
+		note := "Initial variant stock"
+		if _, invErr := s.inventoryClient.AdjustStock(ctx, inventorycontract.AdjustStockInput{
+			ProductUUID:    productUUID.String(),
+			VariantUUID:    v.VariantUuid.String(),
+			ProductID:      product.ProductID,
+			ChangeType:     "INITIAL_STOCK",
+			TargetQuantity: input.Stock,
+			ReferenceID:    &refID,
+			Note:           &note,
+		}); invErr != nil {
+			return nil, utils.WrapError(utils.ErrCodeInternal, "failed to initialize variant stock", invErr)
+		}
+		result.Stock = *input.Stock
+	}
 	return &result, nil
 }
 
@@ -73,7 +91,53 @@ func (s *catalogService) GetVariantsByProduct(ctx context.Context, productUUID u
 	if err != nil {
 		return nil, err
 	}
-	return dto.MapVariantsToDTOs(variants), nil
+	dtos := dto.MapVariantsToDTOs(variants)
+	s.hydrateVariantStocks(ctx, productUUID, dtos)
+	return dtos, nil
+}
+
+func (s *catalogService) hydrateVariantStocks(ctx context.Context, productUUID uuid.UUID, dtos []dto.ProductVariantDTO) {
+	if len(dtos) == 0 || s.inventoryClient == nil {
+		return
+	}
+	variantUUIDs := make([]string, len(dtos))
+	for i, d := range dtos {
+		variantUUIDs[i] = d.UUID
+	}
+	variantStocks, err := s.inventoryClient.GetVariantStock(ctx, variantUUIDs)
+	if err != nil {
+		logger.Log.Warn().Err(err).Str("product_uuid", productUUID.String()).Msg("Failed to fetch variant stocks from inventory")
+		return
+	}
+	stockByVariant := make(map[string]int32, len(variantStocks))
+	for _, st := range variantStocks {
+		if st.VariantUUID != "" {
+			stockByVariant[st.VariantUUID] = st.AvailableQuantity
+		}
+	}
+
+	// Fallback to base product stock for legacy variants that have no dedicated row yet.
+	missingAny := false
+	for _, d := range dtos {
+		if _, ok := stockByVariant[d.UUID]; !ok {
+			missingAny = true
+			break
+		}
+	}
+	var baseStock int32
+	if missingAny {
+		if baseStocks, bErr := s.inventoryClient.GetStock(ctx, []string{productUUID.String()}, nil); bErr == nil && len(baseStocks) > 0 {
+			baseStock = baseStocks[0].AvailableQuantity
+		}
+	}
+
+	for i := range dtos {
+		if qty, ok := stockByVariant[dtos[i].UUID]; ok {
+			dtos[i].Stock = qty
+		} else if missingAny {
+			dtos[i].Stock = baseStock
+		}
+	}
 }
 
 // UpdateVariant patches a variant by its UUID.
@@ -125,6 +189,24 @@ func (s *catalogService) UpdateVariant(ctx context.Context, productUUID, variant
 		return nil, mapVariantDBError(err)
 	}
 	result := dto.MapVariantToDTO(v)
+	if input.Stock != nil && s.inventoryClient != nil {
+		note := "Updated via variant editor"
+		if _, invErr := s.inventoryClient.AdjustStock(ctx, inventorycontract.AdjustStockInput{
+			ProductUUID:    productUUID.String(),
+			VariantUUID:    variantUUID.String(),
+			ProductID:      product.ProductID,
+			ChangeType:     "MANUAL_ADJUSTMENT",
+			TargetQuantity: input.Stock,
+			Note:           &note,
+		}); invErr != nil {
+			return nil, utils.WrapError(utils.ErrCodeInternal, "failed to update variant stock", invErr)
+		}
+		result.Stock = *input.Stock
+	} else {
+		single := []dto.ProductVariantDTO{result}
+		s.hydrateVariantStocks(ctx, productUUID, single)
+		result.Stock = single[0].Stock
+	}
 	return &result, nil
 }
 

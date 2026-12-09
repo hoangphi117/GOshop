@@ -236,7 +236,9 @@ function FlashSaleItemRow({
     ? variants.find((v) => v.uuid === variantUuid)
     : undefined
   const regularPrice = selectedVariant?.price ?? resolvedProduct?.price
-  const availableStock = resolvedProduct?.stock
+  const availableStock = selectedVariant
+    ? (selectedVariant.stock ?? resolvedProduct?.stock)
+    : resolvedProduct?.stock
   const quotaExceedsStock =
     typeof availableStock === 'number' &&
     Number.isFinite(quota) &&
@@ -276,7 +278,7 @@ function FlashSaleItemRow({
           control={control}
           name={`items.${index}.product_uuid`}
           render={({ field }) => (
-            <FormItem className='flex flex-col'>
+            <FormItem className='flex min-w-0 flex-col'>
               <FormLabel>Product</FormLabel>
               <Popover open={productOpen} onOpenChange={setProductOpen}>
                 <PopoverTrigger asChild>
@@ -287,11 +289,11 @@ function FlashSaleItemRow({
                       role='combobox'
                       aria-expanded={productOpen}
                       className={cn(
-                        'w-full justify-between font-normal',
+                        'h-auto min-h-9 w-full justify-between whitespace-normal py-2 text-left font-normal',
                         !field.value && 'text-muted-foreground'
                       )}
                     >
-                      <span className='truncate'>
+                      <span className='min-w-0 flex-1 break-words'>
                         {resolvedProduct?.name
                           ? `${resolvedProduct.name} (Stock: ${resolvedProduct.stock ?? 0})`
                           : field.value || 'Search and select a product...'}
@@ -367,7 +369,7 @@ function FlashSaleItemRow({
           control={control}
           name={`items.${index}.variant_uuid`}
           render={({ field }) => (
-            <FormItem>
+            <FormItem className='min-w-0'>
               <FormLabel>
                 Variant (Optional)
                 {productUuid && (
@@ -396,17 +398,25 @@ function FlashSaleItemRow({
                 }}
               >
                 <FormControl>
-                  <SelectTrigger className='w-full'>
+                  <SelectTrigger className='h-auto min-h-9 w-full whitespace-normal py-2 text-left data-[size=default]:h-auto *:data-[slot=select-value]:line-clamp-none *:data-[slot=select-value]:whitespace-normal *:data-[slot=select-value]:break-words'>
                     <SelectValue placeholder='All variants (product-wide)' />
                   </SelectTrigger>
                 </FormControl>
-                <SelectContent>
-                  <SelectItem value={ALL_VARIANTS_VALUE}>
+                <SelectContent className='max-w-[var(--radix-select-trigger-width)]'>
+                  <SelectItem
+                    value={ALL_VARIANTS_VALUE}
+                    className='whitespace-normal break-words'
+                  >
                     All variants (product-wide)
                   </SelectItem>
                   {variants.map((v) => (
-                    <SelectItem key={v.uuid} value={v.uuid}>
-                      {v.title || v.sku} — {formatVnd(v.price)}
+                    <SelectItem
+                      key={v.uuid}
+                      value={v.uuid}
+                      className='whitespace-normal break-words'
+                    >
+                      {v.title || v.sku} — {formatVnd(v.price)} (Stock:{' '}
+                      {v.stock ?? 0})
                     </SelectItem>
                   ))}
                 </SelectContent>

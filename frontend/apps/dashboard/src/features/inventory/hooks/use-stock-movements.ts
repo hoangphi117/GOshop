@@ -61,6 +61,7 @@ export function useAdjustStock() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['stockMovements'] })
       queryClient.invalidateQueries({ queryKey: ['products'] })
+      queryClient.invalidateQueries({ queryKey: ['productVariants'] })
       queryClient.invalidateQueries({ queryKey: ['adminProducts'] })
       toast.success('Stock adjusted successfully')
     },

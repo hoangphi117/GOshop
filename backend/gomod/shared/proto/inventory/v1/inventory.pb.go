@@ -26,6 +26,7 @@ type StockItem struct {
 	ProductId     int32                  `protobuf:"varint,1,opt,name=product_id,json=productId,proto3" json:"product_id,omitempty"`
 	ProductUuid   string                 `protobuf:"bytes,2,opt,name=product_uuid,json=productUuid,proto3" json:"product_uuid,omitempty"`
 	Quantity      int32                  `protobuf:"varint,3,opt,name=quantity,proto3" json:"quantity,omitempty"`
+	VariantUuid   string                 `protobuf:"bytes,4,opt,name=variant_uuid,json=variantUuid,proto3" json:"variant_uuid,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -81,6 +82,13 @@ func (x *StockItem) GetQuantity() int32 {
 	return 0
 }
 
+func (x *StockItem) GetVariantUuid() string {
+	if x != nil {
+		return x.VariantUuid
+	}
+	return ""
+}
+
 type ItemStockInfo struct {
 	state             protoimpl.MessageState `protogen:"open.v1"`
 	ProductId         int32                  `protobuf:"varint,1,opt,name=product_id,json=productId,proto3" json:"product_id,omitempty"`
@@ -88,6 +96,7 @@ type ItemStockInfo struct {
 	Quantity          int32                  `protobuf:"varint,6,opt,name=quantity,proto3" json:"quantity,omitempty"`
 	ReservedQuantity  int32                  `protobuf:"varint,7,opt,name=reserved_quantity,json=reservedQuantity,proto3" json:"reserved_quantity,omitempty"`
 	AvailableQuantity int32                  `protobuf:"varint,8,opt,name=available_quantity,json=availableQuantity,proto3" json:"available_quantity,omitempty"`
+	VariantUuid       string                 `protobuf:"bytes,9,opt,name=variant_uuid,json=variantUuid,proto3" json:"variant_uuid,omitempty"`
 	unknownFields     protoimpl.UnknownFields
 	sizeCache         protoimpl.SizeCache
 }
@@ -155,6 +164,13 @@ func (x *ItemStockInfo) GetAvailableQuantity() int32 {
 		return x.AvailableQuantity
 	}
 	return 0
+}
+
+func (x *ItemStockInfo) GetVariantUuid() string {
+	if x != nil {
+		return x.VariantUuid
+	}
+	return ""
 }
 
 type ReserveStockRequest struct {
@@ -425,6 +441,7 @@ type GetStockRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	ProductUuids  []string               `protobuf:"bytes,1,rep,name=product_uuids,json=productUuids,proto3" json:"product_uuids,omitempty"`
 	ProductIds    []int32                `protobuf:"varint,2,rep,packed,name=product_ids,json=productIds,proto3" json:"product_ids,omitempty"`
+	VariantUuids  []string               `protobuf:"bytes,3,rep,name=variant_uuids,json=variantUuids,proto3" json:"variant_uuids,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -469,6 +486,13 @@ func (x *GetStockRequest) GetProductUuids() []string {
 func (x *GetStockRequest) GetProductIds() []int32 {
 	if x != nil {
 		return x.ProductIds
+	}
+	return nil
+}
+
+func (x *GetStockRequest) GetVariantUuids() []string {
+	if x != nil {
+		return x.VariantUuids
 	}
 	return nil
 }
@@ -532,8 +556,10 @@ type AdjustStockRequest struct {
 	// Absolute stock target; when set, quantity_change is ignored. Optional,
 	// because 0 is a meaningful target.
 	TargetQuantity *int32 `protobuf:"varint,10,opt,name=target_quantity,json=targetQuantity,proto3,oneof" json:"target_quantity,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	// Optional variant UUID for variant-level stock adjustments.
+	VariantUuid   string `protobuf:"bytes,11,opt,name=variant_uuid,json=variantUuid,proto3" json:"variant_uuid,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *AdjustStockRequest) Reset() {
@@ -634,6 +660,13 @@ func (x *AdjustStockRequest) GetTargetQuantity() int32 {
 		return *x.TargetQuantity
 	}
 	return 0
+}
+
+func (x *AdjustStockRequest) GetVariantUuid() string {
+	if x != nil {
+		return x.VariantUuid
+	}
+	return ""
 }
 
 type AdjustStockResponse struct {
@@ -812,19 +845,21 @@ var File_inventory_v1_inventory_proto protoreflect.FileDescriptor
 
 const file_inventory_v1_inventory_proto_rawDesc = "" +
 	"\n" +
-	"\x1cinventory/v1/inventory.proto\x12\finventory.v1\"i\n" +
+	"\x1cinventory/v1/inventory.proto\x12\finventory.v1\"\x8c\x01\n" +
 	"\tStockItem\x12\x1d\n" +
 	"\n" +
 	"product_id\x18\x01 \x01(\x05R\tproductId\x12!\n" +
 	"\fproduct_uuid\x18\x02 \x01(\tR\vproductUuid\x12\x1a\n" +
-	"\bquantity\x18\x03 \x01(\x05R\bquantity\"\xdb\x01\n" +
+	"\bquantity\x18\x03 \x01(\x05R\bquantity\x12!\n" +
+	"\fvariant_uuid\x18\x04 \x01(\tR\vvariantUuid\"\xfe\x01\n" +
 	"\rItemStockInfo\x12\x1d\n" +
 	"\n" +
 	"product_id\x18\x01 \x01(\x05R\tproductId\x12!\n" +
 	"\fproduct_uuid\x18\x02 \x01(\tR\vproductUuid\x12\x1a\n" +
 	"\bquantity\x18\x06 \x01(\x05R\bquantity\x12+\n" +
 	"\x11reserved_quantity\x18\a \x01(\x05R\x10reservedQuantity\x12-\n" +
-	"\x12available_quantity\x18\b \x01(\x05R\x11availableQuantityJ\x04\b\x03\x10\x04J\x04\b\x04\x10\x05J\x04\b\x05\x10\x06\"\xdc\x01\n" +
+	"\x12available_quantity\x18\b \x01(\x05R\x11availableQuantity\x12!\n" +
+	"\fvariant_uuid\x18\t \x01(\tR\vvariantUuidJ\x04\b\x03\x10\x04J\x04\b\x04\x10\x05J\x04\b\x05\x10\x06\"\xdc\x01\n" +
 	"\x13ReserveStockRequest\x12-\n" +
 	"\x05items\x18\x01 \x03(\v2\x17.inventory.v1.StockItemR\x05items\x12!\n" +
 	"\freference_id\x18\x02 \x01(\tR\vreferenceId\x12%\n" +
@@ -845,13 +880,14 @@ const file_inventory_v1_inventory_proto_rawDesc = "" +
 	"actor_uuid\x18\x05 \x01(\tR\tactorUuid\x12\x12\n" +
 	"\x04note\x18\x06 \x01(\tR\x04note\"0\n" +
 	"\x14ReleaseStockResponse\x12\x18\n" +
-	"\asuccess\x18\x01 \x01(\bR\asuccess\"W\n" +
+	"\asuccess\x18\x01 \x01(\bR\asuccess\"|\n" +
 	"\x0fGetStockRequest\x12#\n" +
 	"\rproduct_uuids\x18\x01 \x03(\tR\fproductUuids\x12\x1f\n" +
 	"\vproduct_ids\x18\x02 \x03(\x05R\n" +
-	"productIds\"E\n" +
+	"productIds\x12#\n" +
+	"\rvariant_uuids\x18\x03 \x03(\tR\fvariantUuids\"E\n" +
 	"\x10GetStockResponse\x121\n" +
-	"\x05items\x18\x01 \x03(\v2\x1b.inventory.v1.ItemStockInfoR\x05items\"\xf2\x02\n" +
+	"\x05items\x18\x01 \x03(\v2\x1b.inventory.v1.ItemStockInfoR\x05items\"\x95\x03\n" +
 	"\x12AdjustStockRequest\x12!\n" +
 	"\fproduct_uuid\x18\x01 \x01(\tR\vproductUuid\x12\x1d\n" +
 	"\n" +
@@ -867,7 +903,8 @@ const file_inventory_v1_inventory_proto_rawDesc = "" +
 	"actor_name\x18\b \x01(\tR\tactorName\x12!\n" +
 	"\freference_id\x18\t \x01(\tR\vreferenceId\x12,\n" +
 	"\x0ftarget_quantity\x18\n" +
-	" \x01(\x05H\x00R\x0etargetQuantity\x88\x01\x01B\x12\n" +
+	" \x01(\x05H\x00R\x0etargetQuantity\x88\x01\x01\x12!\n" +
+	"\fvariant_uuid\x18\v \x01(\tR\vvariantUuidB\x12\n" +
 	"\x10_target_quantity\"\xb5\x01\n" +
 	"\x13AdjustStockResponse\x12\x18\n" +
 	"\asuccess\x18\x01 \x01(\bR\asuccess\x12#\n" +

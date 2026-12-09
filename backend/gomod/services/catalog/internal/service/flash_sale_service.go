@@ -633,7 +633,6 @@ func (s *flashSaleService) validateCampaignItems(
 	uniqueProdMap := make(map[uuid.UUID]struct{}, len(inputs))
 	var uniqueVarUUIDs []uuid.UUID
 	validated := make([]validatedFlashSaleItem, 0, len(inputs))
-	quotaPerProduct := make(map[string]int32)
 
 	for _, raw := range inputs {
 		pUUID, err := uuid.Parse(strings.TrimSpace(raw.ProductUUID))
@@ -674,7 +673,6 @@ func (s *flashSaleService) validateCampaignItems(
 		if limit <= 0 {
 			limit = 1
 		}
-		quotaPerProduct[pUUID.String()] += raw.Quota
 
 		validated = append(validated, validatedFlashSaleItem{
 			productUUID:  pUUID,
@@ -731,17 +729,50 @@ func (s *flashSaleService) validateCampaignItems(
 	}
 
 	// Validate quota <= available inventory stock via inventory gRPC.
+	// Variant items check their own variant stock row when present, falling back
+	// to base product stock only for legacy variants without a dedicated row.
 	if s.inventoryClient != nil {
 		stockRows, stockErr := s.inventoryClient.GetStock(ctx, prodUUIDStrs, nil)
 		if stockErr != nil {
 			return nil, utils.WrapError(utils.ErrCodeServiceUnavailable, "Unable to verify inventory stock for flash sale", stockErr)
 		}
-		availByUUID := make(map[string]int32, len(stockRows))
+		availByProduct := make(map[string]int32, len(stockRows))
 		for _, row := range stockRows {
-			availByUUID[row.ProductUUID] = row.AvailableQuantity
+			availByProduct[row.ProductUUID] = row.AvailableQuantity
 		}
-		for pUUIDStr, reqQuota := range quotaPerProduct {
-			avail := availByUUID[pUUIDStr]
+
+		availByVariant := make(map[string]int32, len(uniqueVarUUIDs))
+		if len(uniqueVarUUIDs) > 0 {
+			varUUIDStrs := make([]string, len(uniqueVarUUIDs))
+			for i, vu := range uniqueVarUUIDs {
+				varUUIDStrs[i] = vu.String()
+			}
+			varStockRows, vStockErr := s.inventoryClient.GetVariantStock(ctx, varUUIDStrs)
+			if vStockErr != nil {
+				return nil, utils.WrapError(utils.ErrCodeServiceUnavailable, "Unable to verify variant inventory stock for flash sale", vStockErr)
+			}
+			for _, row := range varStockRows {
+				if row.VariantUUID != "" {
+					availByVariant[row.VariantUUID] = row.AvailableQuantity
+				}
+			}
+		}
+
+		baseQuotaPerProduct := make(map[string]int32)
+		for _, it := range validated {
+			if it.variantUUID != nil {
+				vStr := it.variantUUID.String()
+				if vAvail, hasDedicatedRow := availByVariant[vStr]; hasDedicatedRow {
+					if it.quota > vAvail {
+						return nil, utils.NewError(utils.ErrCodeBadRequest, fmt.Sprintf("Flash sale quota (%d) exceeds available stock (%d) for variant %s", it.quota, vAvail, vStr))
+					}
+					continue
+				}
+			}
+			baseQuotaPerProduct[it.productUUID.String()] += it.quota
+		}
+		for pUUIDStr, reqQuota := range baseQuotaPerProduct {
+			avail := availByProduct[pUUIDStr]
 			if reqQuota > avail {
 				return nil, utils.NewError(utils.ErrCodeBadRequest, fmt.Sprintf("Flash sale quota (%d) exceeds available stock (%d) for product %s", reqQuota, avail, pUUIDStr))
 			}
