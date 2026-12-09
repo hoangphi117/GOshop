@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"time"
 
 	"database/sql"
 	"github.com/google/uuid"
@@ -28,7 +29,27 @@ type orderLifecycleService struct {
 	userReader     OrderCustomerReader
 	stockPort      OrderStockPort
 	outboxStore    OrderOutboxPort
+	flashSalePort  OrderFlashSalePort
 	cache          cache.RedisCacheService
+}
+
+func (s *orderLifecycleService) SetFlashSalePort(p OrderFlashSalePort) {
+	s.flashSalePort = p
+}
+
+func (s *orderLifecycleService) releaseFlashSaleDetached(ctx context.Context, orderUUID uuid.UUID) {
+	if s.flashSalePort == nil {
+		return
+	}
+	baseCtx := ctx
+	if baseCtx == nil {
+		baseCtx = context.Background()
+	}
+	relCtx, cancel := context.WithTimeout(context.WithoutCancel(baseCtx), 5*time.Second)
+	defer cancel()
+	if _, err := s.flashSalePort.ReleaseOrder(relCtx, orderUUID.String()); err != nil {
+		logger.Log.Warn().Err(err).Str("order_uuid", orderUUID.String()).Msg("Failed to release flash sale reservation after order cancellation")
+	}
 }
 
 func NewOrderLifecycleService(
@@ -215,12 +236,7 @@ func (s *orderLifecycleService) CancelOrder(ctx context.Context, userUUID uuid.U
 		}
 		cancelledOrder = updatedOrder
 
-		// 4.2. Hoàn tồn kho qua StockPort
-		if err := s.stockPort.RestoreStockWithRef(txCtx, toRestoreItems(orderItems), orderRow.OrderNumber, "order_cancel", &user.UserID, reason); err != nil {
-			return utils.WrapError(utils.ErrCodeInternal, "failed to restore product stock", err)
-		}
-
-		// 4.3. Ghi nhận Tracking Event
+		// 4.2. Ghi nhận Tracking Event (stock restoration is owned by inventory's order.cancelled consumer)
 		if err := s.recordCancellationTracking(txCtx, tx, user, orderRow, reason); err != nil {
 			return err
 		}
@@ -254,7 +270,10 @@ func (s *orderLifecycleService) CancelOrder(ctx context.Context, userUUID uuid.U
 		return nil, err
 	}
 
-	// 5. Invalidate caches
+	// 5. Release flash-sale Redis reservation (idempotent no-op for non-flash orders)
+	s.releaseFlashSaleDetached(ctx, orderUUID)
+
+	// 6. Invalidate caches
 	InvalidateOrderCachesWithCache(s.cache, user.UserUuid)
 
 	dto := v1dto.MapToOrderSummaryDTO(cancelledOrder)
@@ -293,14 +312,7 @@ func (s *orderLifecycleService) CancelExpiredOrder(ctx context.Context, orderUUI
 			return utils.WrapError(utils.ErrCodeInternal, "failed to cancel order", err)
 		}
 
-		// 2. Restore inventory if stockPort is available
-		if s.stockPort != nil && len(orderItems) > 0 {
-			if err := s.stockPort.RestoreStockWithRef(txCtx, toRestoreItems(orderItems), orderRow.OrderNumber, "order_cancel", nil, &cancelReason); err != nil {
-				return utils.WrapError(utils.ErrCodeInternal, "failed to restore product stock", err)
-			}
-		}
-
-		// 3. Record tracking event
+		// 2. Record tracking event (stock restoration is owned by inventory's order.cancelled consumer)
 		if s.trackingStore != nil {
 			note := "Order was automatically cancelled due to payment expiration (15 minutes timeout)."
 			_, err = s.trackingStore.InsertEvent(txCtx, tx, sqlc.InsertTrackingEventParams{
@@ -339,7 +351,10 @@ func (s *orderLifecycleService) CancelExpiredOrder(ctx context.Context, orderUUI
 		return err
 	}
 
-	// 4. Invalidate caches
+	// 4. Release flash-sale Redis reservation (idempotent no-op for non-flash orders)
+	s.releaseFlashSaleDetached(ctx, orderUUID)
+
+	// 5. Invalidate caches
 	InvalidateOrderCachesWithCache(s.cache, orderRow.UserUuid)
 
 	return nil
@@ -358,24 +373,25 @@ func (s *orderLifecycleService) validateOrderCancellation(user *OrderCustomer, o
 	return nil
 }
 
-func toRestoreItems(orderItems []sqlc.GetOrderItemsByOrderIDRow) []RestoreItem {
-	items := make([]RestoreItem, len(orderItems))
-	for i, item := range orderItems {
-		items[i] = RestoreItem{
-			ProductID: item.OrderItemProductID,
-			Quantity:  item.OrderItemQuantity,
-		}
-	}
-	return items
-}
-
 func toOrderCancelledItems(orderItems []sqlc.GetOrderItemsByOrderIDRow) []events.OrderCancelledItem {
 	items := make([]events.OrderCancelledItem, len(orderItems))
 	for i, item := range orderItems {
+		var variantUUID *string
+		if item.OrderItemVariantUuid != nil {
+			s := item.OrderItemVariantUuid.String()
+			variantUUID = &s
+		}
+		var flashSaleUUID *string
+		if item.OrderItemFlashSaleUuid != nil {
+			s := item.OrderItemFlashSaleUuid.String()
+			flashSaleUUID = &s
+		}
 		items[i] = events.OrderCancelledItem{
-			ProductID:   item.OrderItemProductID,
-			ProductUUID: item.OrderItemProductUuid.String(),
-			Quantity:    item.OrderItemQuantity,
+			ProductID:     item.OrderItemProductID,
+			ProductUUID:   item.OrderItemProductUuid.String(),
+			VariantUUID:   variantUUID,
+			FlashSaleUUID: flashSaleUUID,
+			Quantity:      item.OrderItemQuantity,
 		}
 	}
 	return items

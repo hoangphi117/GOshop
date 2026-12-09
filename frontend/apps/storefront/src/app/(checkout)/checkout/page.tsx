@@ -13,6 +13,7 @@ import { useSearchParams } from "next/navigation";
 import { useCartStore } from "@/stores/cart-store";
 import { useAuthStore } from "@/stores/auth-store";
 import { authFetch, API_BASE_URL, API_KEY } from "@/lib/api";
+import { findFlashSaleItem, type ActiveFlashSale } from "@/lib/api-server";
 import { formatCurrency } from "@/lib/format";
 import { getImageUrl, extractErrorMessage } from "@/lib/utils";
 import {
@@ -185,6 +186,27 @@ function CheckoutContent() {
   const [isCalculatingShipping, setIsCalculatingShipping] = useState(false);
   const [shippingError, setShippingError] = useState<string | null>(null);
 
+  // Active Flash Sale state (synced from catalog API for live pricing & badges)
+  const [activeFlashSale, setActiveFlashSale] =
+    useState<ActiveFlashSale | null>(null);
+
+  const fetchActiveFlashSale = useCallback(async () => {
+    try {
+      const res = await fetch(`${API_BASE_URL}/api/v1/flash-sales/active`, {
+        headers: API_KEY ? { "x-api-key": API_KEY } : undefined,
+      });
+      if (!res.ok) return;
+      const json = await res.json().catch(() => null);
+      setActiveFlashSale(json?.data ?? null);
+    } catch {
+      // Non-blocking: backend enforces authoritative flash pricing at order time
+    }
+  }, []);
+
+  useEffect(() => {
+    fetchActiveFlashSale();
+  }, [fetchActiveFlashSale]);
+
   const selectedItems = useMemo(
     () =>
       isBuyNow && buyNowItem
@@ -193,11 +215,57 @@ function CheckoutContent() {
     [isBuyNow, buyNowItem, items],
   );
 
+  const enrichedItems = useMemo(
+    () =>
+      selectedItems.map((item) => {
+        const flashItem = findFlashSaleItem(
+          activeFlashSale,
+          item.productUuid,
+          item.variantUuid,
+        );
+        const effectivePrice = flashItem ? flashItem.sale_price : item.price;
+        return {
+          ...item,
+          flashItem,
+          effectivePrice,
+          isFlashSale: Boolean(flashItem),
+        };
+      }),
+    [selectedItems, activeFlashSale],
+  );
+
+  const hasFlashItems = useMemo(
+    () => enrichedItems.some((item) => item.isFlashSale),
+    [enrichedItems],
+  );
+
+  const nonFlashSubtotal = useMemo(
+    () =>
+      enrichedItems.reduce(
+        (acc, item) =>
+          item.isFlashSale ? acc : acc + item.effectivePrice * item.quantity,
+        0,
+      ),
+    [enrichedItems],
+  );
+
+  const isFlashOnlyCart = hasFlashItems && nonFlashSubtotal <= 0;
+
   const subtotal = useMemo(
     () =>
-      selectedItems.reduce((acc, item) => acc + item.price * item.quantity, 0),
-    [selectedItems],
+      enrichedItems.reduce(
+        (acc, item) => acc + item.effectivePrice * item.quantity,
+        0,
+      ),
+    [enrichedItems],
   );
+
+  // Clear any previously applied coupon when cart only contains flash sale items
+  useEffect(() => {
+    if (isFlashOnlyCart && appliedCoupon) {
+      setAppliedCoupon(null);
+    }
+  }, [isFlashOnlyCart, appliedCoupon, setAppliedCoupon]);
 
   const totalWeight = useMemo(
     () =>
@@ -238,7 +306,13 @@ function CheckoutContent() {
       return;
     }
 
-    if (subtotal <= 0) {
+    if (isFlashOnlyCart) {
+      setCouponError("Coupons do not apply to flash sale items.");
+      return;
+    }
+
+    const couponBaseSubtotal = hasFlashItems ? nonFlashSubtotal : subtotal;
+    if (couponBaseSubtotal <= 0) {
       setCouponError("Please select valid items before applying a coupon.");
       return;
     }
@@ -252,7 +326,7 @@ function CheckoutContent() {
         },
         body: JSON.stringify({
           code,
-          subtotal_amount: subtotal,
+          subtotal_amount: couponBaseSubtotal,
         }),
       });
 
@@ -763,10 +837,10 @@ function CheckoutContent() {
 
     try {
       const fullShippingAddress = `${address.trim()}, ${selectedWardName}, ${selectedDistrictName}, ${selectedProvinceName}`;
-      placedLinesRef.current = selectedItems.map((item) => ({
+      placedLinesRef.current = enrichedItems.map((item) => ({
         productUuid: item.productUuid,
         quantity: item.quantity,
-        price: item.price,
+        price: item.effectivePrice,
       }));
 
       const orderPayload = {
@@ -774,6 +848,9 @@ function CheckoutContent() {
         shipping_phone: phone.trim(),
         shipping_address: fullShippingAddress,
         shipping_fee: effectiveShippingFee,
+        district_id: selectedDistrictId ?? undefined,
+        ward_code: selectedWardCode || undefined,
+        shipping_provider: "ghn",
         payment_method: paymentMethod === "COD" ? 1 : paymentMethod === "VNPAY" ? 2 : 3,
         note: note.trim() || undefined,
         coupon_code: appliedCoupon ? appliedCoupon.code : undefined,
@@ -822,8 +899,22 @@ function CheckoutContent() {
         }
       } else if (res && !res.ok) {
         const errJson = await res.json().catch(() => null);
-        const errMsg = extractErrorMessage(errJson, "Failed to place order.");
-        toast.error(errMsg);
+        const rawErrMsg = extractErrorMessage(errJson, "Failed to place order.");
+        if (res.status === 409) {
+          const lower = rawErrMsg.toLowerCase();
+          if (lower.includes("sold out")) {
+            toast.error("Sold out — this flash sale item has no remaining slots.");
+          } else if (lower.includes("purchase limit")) {
+            toast.error("Purchase limit reached for this flash sale item.");
+          } else if (lower.includes("not active") || lower.includes("ended")) {
+            toast.error("Flash sale has ended.");
+          } else {
+            toast.error(rawErrMsg);
+          }
+          fetchActiveFlashSale();
+        } else {
+          toast.error(rawErrMsg);
+        }
         setIsSubmitting(false);
         return;
       }
@@ -897,11 +988,11 @@ function CheckoutContent() {
           subtotalAmount: finalSubtotal,
           discountAmount: finalDiscount,
           totalAmount: finalTotalAmount,
-          items: selectedItems.map((item) => ({
+          items: enrichedItems.map((item) => ({
             name: item.name,
             variantTitle: item.variantTitle,
             quantity: item.quantity,
-            price: item.price,
+            price: item.effectivePrice,
             image: item.image,
           })),
         });
@@ -933,11 +1024,11 @@ function CheckoutContent() {
         subtotalAmount: finalSubtotal,
         discountAmount: finalDiscount,
         totalAmount: finalTotalAmount,
-        items: selectedItems.map((item) => ({
+        items: enrichedItems.map((item) => ({
           name: item.name,
           variantTitle: item.variantTitle,
           quantity: item.quantity,
-          price: item.price,
+          price: item.effectivePrice,
           image: item.image,
         })),
       });
@@ -1709,7 +1800,7 @@ function CheckoutContent() {
 
                 {/* Items List */}
                 <div className="max-h-64 overflow-y-auto divide-y divide-[#E2E8F0] pr-1 space-y-1">
-                  {selectedItems.map((item) => (
+                  {enrichedItems.map((item) => (
                     <div
                       key={item.id}
                       className="py-2.5 flex items-center gap-3"
@@ -1727,9 +1818,17 @@ function CheckoutContent() {
                       </div>
 
                       <div className="flex-1 min-w-0">
-                        <h4 className="text-xs font-bold text-[#0F172A] truncate">
-                          {item.name}
-                        </h4>
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <h4 className="text-xs font-bold text-[#0F172A] truncate">
+                            {item.name}
+                          </h4>
+                          {item.flashItem && (
+                            <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[10px] font-extrabold uppercase bg-[#FFF7ED] text-[#F26522] border border-[#F26522]/30 shrink-0">
+                              <Zap className="w-2.5 h-2.5 fill-[#F26522]" />
+                              Flash Sale
+                            </span>
+                          )}
+                        </div>
                         {item.variantTitle ? (
                           <span className="inline-block mt-0.5 px-1.5 py-0.5 rounded text-[10px] font-medium bg-[#F0F9FB] text-[#007D9C] border border-[#E0F7FC]">
                             Variant: {item.variantTitle}
@@ -1743,12 +1842,37 @@ function CheckoutContent() {
                           </p>
                         ) : null}
                         <p className="text-[11px] text-[#64748B]">
-                          Qty: {item.quantity} × {formatCurrency(item.price)}
+                          Qty: {item.quantity} ×{" "}
+                          <span
+                            className={
+                              item.flashItem
+                                ? "font-bold text-[#F26522]"
+                                : undefined
+                            }
+                          >
+                            {formatCurrency(item.effectivePrice)}
+                          </span>
+                          {item.flashItem &&
+                            item.flashItem.original_price >
+                              item.effectivePrice && (
+                              <span className="ml-1 line-through text-[#94A3B8]">
+                                {formatCurrency(item.flashItem.original_price)}
+                              </span>
+                            )}
                         </p>
+                        {item.flashItem && (
+                          <p className="text-[10px] font-medium text-[#C2410C]">
+                            Limit {item.flashItem.per_user_limit} per customer
+                          </p>
+                        )}
                       </div>
 
-                      <span className="text-xs font-bold text-[#0F172A] font-heading">
-                        {formatCurrency(item.price * item.quantity)}
+                      <span
+                        className={`text-xs font-bold font-heading ${
+                          item.flashItem ? "text-[#F26522]" : "text-[#0F172A]"
+                        }`}
+                      >
+                        {formatCurrency(item.effectivePrice * item.quantity)}
                       </span>
                     </div>
                   ))}
@@ -1767,6 +1891,16 @@ function CheckoutContent() {
                       </span>
                     )}
                   </div>
+                  {hasFlashItems && (
+                    <div className="flex items-start gap-1.5 text-[11px] text-[#9A3412] bg-[#FFF7ED] border border-[#F26522]/25 rounded-md px-2.5 py-2">
+                      <Zap className="w-3.5 h-3.5 text-[#F26522] shrink-0 mt-0.5" />
+                      <span>
+                        {isFlashOnlyCart
+                          ? "Coupons do not apply to flash sale items."
+                          : "Coupons apply only to non-flash items in your cart."}
+                      </span>
+                    </div>
+                  )}
 
                   {appliedCoupon ? (
                     <div className="p-2.5 rounded-md bg-[#F8FAFC] border border-[#E2E8F0] text-xs flex items-center justify-between transition-all">
@@ -1816,8 +1950,12 @@ function CheckoutContent() {
                                 handleApplyCoupon(e);
                               }
                             }}
-                            placeholder="Promo code (e.g. GOPHER10)"
-                            disabled={isApplyingCoupon}
+                            placeholder={
+                              isFlashOnlyCart
+                                ? "Unavailable for flash sale items"
+                                : "Promo code (e.g. GOPHER10)"
+                            }
+                            disabled={isApplyingCoupon || isFlashOnlyCart}
                             className={`w-full pl-8 pr-2.5 py-2 rounded-md bg-white border text-xs font-semibold uppercase text-[#0F172A] placeholder:normal-case placeholder:font-normal placeholder:text-[#94A3B8] focus:outline-none focus:ring-1 transition-colors disabled:opacity-60 ${
                               couponError
                                 ? "border-rose-400 focus:border-rose-500 focus:ring-rose-500"
@@ -1829,7 +1967,11 @@ function CheckoutContent() {
                         <button
                           type="button"
                           onClick={handleApplyCoupon}
-                          disabled={isApplyingCoupon || !couponInput.trim()}
+                          disabled={
+                            isApplyingCoupon ||
+                            isFlashOnlyCart ||
+                            !couponInput.trim()
+                          }
                           className="px-3.5 py-2 rounded-md bg-[#007D9C] hover:bg-[#00657E] text-white text-xs font-bold transition-colors shadow-xs disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer shrink-0 flex items-center justify-center min-w-[65px]"
                         >
                           {isApplyingCoupon ? (

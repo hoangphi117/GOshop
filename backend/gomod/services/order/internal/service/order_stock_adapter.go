@@ -30,6 +30,7 @@ func (a *orderStockGRPCAdapter) LockAndDeductStockWithRef(
 	for i, it := range items {
 		stockItems[i] = inventorycontract.StockItem{
 			ProductUUID: it.ProductUUID,
+			VariantUUID: it.VariantUUID,
 			Quantity:    it.Quantity,
 		}
 	}
@@ -67,6 +68,7 @@ func (a *orderStockGRPCAdapter) RestoreStockWithRef(
 		stockItems[i] = inventorycontract.StockItem{
 			ProductID:   it.ProductID,
 			ProductUUID: it.ProductUUID,
+			VariantUUID: it.VariantUUID,
 			Quantity:    it.Quantity,
 		}
 	}

@@ -2,6 +2,7 @@ import React from 'react'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import {
+  getActiveFlashSale,
   getProductByUuidOrSlug,
   getProducts,
   getProductReviewSummary,
@@ -17,6 +18,7 @@ import type { Metadata } from 'next'
 
 interface ProductPageProps {
   params: Promise<{ slug: string }>
+  searchParams?: Promise<{ variant?: string }>
 }
 
 export async function generateMetadata({
@@ -39,24 +41,33 @@ export async function generateMetadata({
   }
 }
 
-export const revalidate = 60
+export const revalidate = 5
 
-export default async function ProductDetailPage({ params }: ProductPageProps) {
+export default async function ProductDetailPage({
+  params,
+  searchParams,
+}: ProductPageProps) {
   const { slug } = await params
+  const resolvedSearchParams = searchParams ? await searchParams : undefined
+  const initialVariantUuid =
+    typeof resolvedSearchParams?.variant === 'string'
+      ? resolvedSearchParams.variant
+      : undefined
   const product = await getProductByUuidOrSlug(slug)
 
   if (!product) {
     notFound()
   }
 
-  // Fetch related products, review summary, and initial reviews in parallel
-  const [relatedData, reviewSummary, reviewsData] = await Promise.all([
+  // Fetch related products, review summary, initial reviews, and active flash sale in parallel
+  const [relatedData, reviewSummary, reviewsData, activeFlashSale] = await Promise.all([
     getProducts({
       category: product.category_uuid || product.category_name,
       limit: 4,
     }),
     getProductReviewSummary(product.uuid),
     getProductReviews(product.uuid, { limit: 10, order_by: 'created_at', sort: 'desc' }),
+    getActiveFlashSale(),
   ])
 
   const relatedProducts = (relatedData.products || []).filter(
@@ -109,6 +120,8 @@ export default async function ProductDetailPage({ params }: ProductPageProps) {
           product={product}
           initialSummary={reviewSummary}
           initialReviews={reviewsData?.reviews || []}
+          activeFlashSale={activeFlashSale}
+          initialVariantUuid={initialVariantUuid}
         />
 
         {/* Related Products Section */}

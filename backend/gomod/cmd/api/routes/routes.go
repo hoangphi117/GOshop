@@ -254,6 +254,8 @@ func RegisterRoutes(r *gin.Engine, authService auth.TokenService, cacheService c
 			// caller create and read products.
 			v1api.Any("/categories", catalogProxyHandler)
 			v1api.Any("/categories/*any", catalogProxyHandler)
+			v1api.Any("/flash-sales", catalogProxyHandler)
+			v1api.Any("/flash-sales/*any", catalogProxyHandler)
 			// Public /products is routed in NoRoute so the catalog proxy can fall through
 			// to the review service for /products/{uuid}/reviews*.
 			isCatalogProxied = true
@@ -583,6 +585,8 @@ func RegisterRoutes(r *gin.Engine, authService auth.TokenService, cacheService c
 		admin.Any("/products/*any", catalogProxyHandler)
 		admin.Any("/categories", catalogProxyHandler)
 		admin.Any("/categories/*any", catalogProxyHandler)
+		admin.Any("/flash-sales", catalogProxyHandler)
+		admin.Any("/flash-sales/*any", catalogProxyHandler)
 	}
 
 	// PublicRegistrar marks routes that must skip auth (health checks polled by

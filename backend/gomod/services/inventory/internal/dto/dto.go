@@ -7,6 +7,7 @@ type StockMovementDTO struct {
 	MovementUUID   string    `json:"movement_uuid"`
 	ProductID      *int32    `json:"product_id,omitempty"`
 	ProductUUID    string    `json:"product_uuid"`
+	VariantUUID    *string   `json:"variant_uuid,omitempty"`
 	ChangeType     string    `json:"change_type"`
 	QuantityChange int32     `json:"quantity_change"`
 	StockBefore    int32     `json:"stock_before"`
@@ -24,6 +25,7 @@ type GetStockMovementsParam struct {
 	Page        int     `form:"page" binding:"omitempty,min=1"`
 	Limit       int     `form:"limit" binding:"omitempty,min=1,max=100"`
 	ProductUUID *string `form:"product_uuid" binding:"omitempty,uuid"`
+	VariantUUID *string `form:"variant_uuid" binding:"omitempty,uuid"`
 	ChangeType  *string `form:"change_type" binding:"omitempty"`
 	FromDate    *string `form:"from_date" binding:"omitempty"`
 	ToDate      *string `form:"to_date" binding:"omitempty"`
@@ -32,10 +34,12 @@ type GetStockMovementsParam struct {
 
 type AdjustStockInput struct {
 	ProductUUID string `json:"product_uuid" binding:"required,uuid"`
+	// VariantUUID optionally targets a specific product variant's stock row.
+	VariantUUID *string `json:"variant_uuid" binding:"omitempty,uuid"`
 	// ProductID links the stock row back to the catalog's internal ID; it is
 	// only written when the stock row is first created.
 	ProductID      *int32  `json:"product_id" binding:"omitempty,min=1"`
-	QuantityChange int32   `json:"quantity_change" binding:"required"`
+	QuantityChange int32   `json:"quantity_change"`
 	ChangeType     string  `json:"change_type" binding:"required,oneof=RESTOCK MANUAL_ADJUSTMENT DAMAGED_DISCARD INITIAL_STOCK"`
 	Note           *string `json:"note" binding:"omitempty,max=500"`
 	// ReferenceID makes the adjustment idempotent: retrying with the same
@@ -49,20 +53,23 @@ type AdjustStockInput struct {
 }
 
 type ItemStockDTO struct {
-	ProductID         int32  `json:"product_id"`
-	ProductUUID       string `json:"product_uuid"`
-	Quantity          int32  `json:"quantity"`
-	ReservedQuantity  int32  `json:"reserved_quantity"`
-	AvailableQuantity int32  `json:"available_quantity"`
+	ProductID         int32   `json:"product_id"`
+	ProductUUID       string  `json:"product_uuid"`
+	VariantUUID       *string `json:"variant_uuid,omitempty"`
+	Quantity          int32   `json:"quantity"`
+	ReservedQuantity  int32   `json:"reserved_quantity"`
+	AvailableQuantity int32   `json:"available_quantity"`
 }
 
 type DeductItem struct {
-	ProductUUID string `json:"product_uuid"`
-	Quantity    int32  `json:"quantity"`
+	ProductUUID string  `json:"product_uuid"`
+	VariantUUID *string `json:"variant_uuid,omitempty"`
+	Quantity    int32   `json:"quantity"`
 }
 
 type RestoreItem struct {
-	ProductID   int32  `json:"product_id"`
-	ProductUUID string `json:"product_uuid"`
-	Quantity    int32  `json:"quantity"`
+	ProductID   int32   `json:"product_id"`
+	ProductUUID string  `json:"product_uuid"`
+	VariantUUID *string `json:"variant_uuid,omitempty"`
+	Quantity    int32   `json:"quantity"`
 }

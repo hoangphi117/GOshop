@@ -241,6 +241,7 @@ Copy-Item frontend/apps/storefront/.env.dev.example frontend/apps/storefront/.en
 powershell -ExecutionPolicy Bypass -File scripts/gen-local-secrets.ps1
 
 # JWT RS256 key pair
+New-Item -ItemType Directory -Force backend/certs | Out-Null
 openssl genpkey -algorithm RSA -out backend/certs/jwt_private.pem -pkeyopt rsa_keygen_bits:2048
 openssl rsa -pubout -in backend/certs/jwt_private.pem -out backend/certs/jwt_public.pem
 ```
@@ -273,8 +274,8 @@ make smoke-dev      # every gateway route must answer; a 502 fails the run
 The storefront runs on the host so it hot-reloads. Second terminal, from `frontend/`:
 
 ```powershell
-pnpm dev:storefront:edge    # next dev :3002 behind the edge -> http://localhost:3001
-pnpm dev:dashboard          # dashboard -> http://localhost:5173
+pnpm dev:storefront:edge                                        # next dev :3002 behind the edge -> http://localhost:3001
+$env:DASHBOARD_PROXY_TARGET="http://localhost:80"; pnpm dev:dashboard   # dashboard -> http://localhost:5173 (proxied via edge :80)
 ```
 
 `pnpm dev:storefront:edge` refuses to start if the edge is not answering; bring it up once with

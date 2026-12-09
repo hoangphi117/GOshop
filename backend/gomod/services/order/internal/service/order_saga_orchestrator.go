@@ -14,22 +14,25 @@ import (
 	"goshop/contracts/events"
 	"goshop/services/order/internal/db/sqlc"
 	v1dto "goshop/services/order/internal/dto"
+	"goshop/services/order/internal/flashsale"
 	"goshop/services/order/internal/repository"
 	"goshop/shared/pkg/cache"
 	"goshop/shared/pkg/db"
+	fskeys "goshop/shared/pkg/flashsale"
 	"goshop/shared/pkg/logger"
 	"goshop/shared/pkg/utils"
 )
 
 // Saga Step Constants
 const (
-	SagaStepValidate     = "VALIDATE"
-	SagaStepReserveStock = "RESERVE_STOCK"
-	SagaStepApplyCoupon  = "APPLY_COUPON"
-	SagaStepPersistOrder = "PERSIST_ORDER"
-	SagaStepClearCart    = "CLEAR_CART"
-	SagaStepEmitOutbox   = "EMIT_OUTBOX"
-	SagaStepComplete     = "COMPLETE"
+	SagaStepValidate         = "VALIDATE"
+	SagaStepReserveFlashSale = "RESERVE_FLASH_SALE"
+	SagaStepReserveStock     = "RESERVE_STOCK"
+	SagaStepApplyCoupon      = "APPLY_COUPON"
+	SagaStepPersistOrder     = "PERSIST_ORDER"
+	SagaStepClearCart        = "CLEAR_CART"
+	SagaStepEmitOutbox       = "EMIT_OUTBOX"
+	SagaStepComplete         = "COMPLETE"
 )
 
 // Saga State Constants
@@ -38,34 +41,48 @@ const (
 	SagaStateCompensating = "COMPENSATING"
 	SagaStateConfirmed    = "CONFIRMED"
 	SagaStateFailed       = "FAILED"
+	SagaStateStuck        = "STUCK"
+
+	maxSagaCompensationAttempts int32 = 10
 )
 
 // SagaDeductItem stores product mapping for stock deduction and compensation.
 type SagaDeductItem struct {
 	ProductUUID string `json:"product_uuid"`
+	VariantUUID string `json:"variant_uuid,omitempty"`
 	ProductID   int32  `json:"product_id"`
 	Quantity    int32  `json:"quantity"`
 }
 
+// SagaFlashReservation records a flash-sale slot reservation intent for compensation.
+type SagaFlashReservation struct {
+	SaleUUID string  `json:"sale_uuid"`
+	ItemKey  string  `json:"item_key"`
+	Quantity int32   `json:"quantity"`
+	Price    float64 `json:"price"`
+}
+
 // SagaSnapshot holds checkpoint data for forward progress and backwards compensation.
 type SagaSnapshot struct {
-	OrderUUID           uuid.UUID        `json:"order_uuid"`
-	OrderNumber         string           `json:"order_number"`
-	PersistedOrderUUID  *uuid.UUID       `json:"persisted_order_uuid,omitempty"`
-	UserUUID            uuid.UUID        `json:"user_uuid"`
-	UserID              int32            `json:"user_id"`
-	StockReserved       bool             `json:"stock_reserved"`
-	DeductItems         []SagaDeductItem `json:"deduct_items,omitempty"`
-	CouponApplied       bool             `json:"coupon_applied"`
-	AppliedCouponID     *int32           `json:"applied_coupon_id,omitempty"`
-	AppliedCouponCode   *string          `json:"applied_coupon_code,omitempty"`
-	OrderPersisted      bool             `json:"order_persisted"`
-	OrderID             int32            `json:"order_id,omitempty"`
-	PurchasedProductIDs []int32          `json:"purchased_product_ids,omitempty"`
-	CartCleared         bool             `json:"cart_cleared"`
-	OutboxEmitted       bool             `json:"outbox_emitted"`
-	FailureStep         string           `json:"failure_step,omitempty"`
-	FailureReason       string           `json:"failure_reason,omitempty"`
+	OrderUUID           uuid.UUID              `json:"order_uuid"`
+	OrderNumber         string                 `json:"order_number"`
+	PersistedOrderUUID  *uuid.UUID             `json:"persisted_order_uuid,omitempty"`
+	UserUUID            uuid.UUID              `json:"user_uuid"`
+	UserID              int32                  `json:"user_id"`
+	FlashSaleReserved   bool                   `json:"flash_sale_reserved"`
+	FlashReservations   []SagaFlashReservation `json:"flash_reservations,omitempty"`
+	StockReserved       bool                   `json:"stock_reserved"`
+	DeductItems         []SagaDeductItem       `json:"deduct_items,omitempty"`
+	CouponApplied       bool                   `json:"coupon_applied"`
+	AppliedCouponID     *int32                 `json:"applied_coupon_id,omitempty"`
+	AppliedCouponCode   *string                `json:"applied_coupon_code,omitempty"`
+	OrderPersisted      bool                   `json:"order_persisted"`
+	OrderID             int32                  `json:"order_id,omitempty"`
+	PurchasedProductIDs []int32                `json:"purchased_product_ids,omitempty"`
+	CartCleared         bool                   `json:"cart_cleared"`
+	OutboxEmitted       bool                   `json:"outbox_emitted"`
+	FailureStep         string                 `json:"failure_step,omitempty"`
+	FailureReason       string                 `json:"failure_reason,omitempty"`
 }
 
 type OrderSagaOrchestrator interface {
@@ -74,6 +91,7 @@ type OrderSagaOrchestrator interface {
 	CompensateSaga(ctx context.Context, orderUUID uuid.UUID, failureReason string) error
 	GetSagaStatus(ctx context.Context, orderUUID uuid.UUID) (*sqlc.OrderSaga, error)
 	WithShippingValidator(v OrderShippingValidatorPort) OrderSagaOrchestrator
+	WithFlashSalePort(p OrderFlashSalePort) OrderSagaOrchestrator
 }
 
 type orderSagaOrchestrator struct {
@@ -91,10 +109,16 @@ type orderSagaOrchestrator struct {
 	cache             cache.RedisCacheService
 	outboxStore       OrderOutboxPort
 	shippingValidator OrderShippingValidatorPort
+	flashSalePort     OrderFlashSalePort
 }
 
 func (s *orderSagaOrchestrator) WithShippingValidator(v OrderShippingValidatorPort) OrderSagaOrchestrator {
 	s.shippingValidator = v
+	return s
+}
+
+func (s *orderSagaOrchestrator) WithFlashSalePort(p OrderFlashSalePort) OrderSagaOrchestrator {
+	s.flashSalePort = p
 	return s
 }
 
@@ -167,7 +191,7 @@ func (s *orderSagaOrchestrator) ExecuteCheckoutSaga(
 			return s.fetchExistingOrderDTO(ctx, existing)
 		case SagaStateStarted:
 			return nil, utils.NewError(utils.ErrCodeConflict, "A checkout request with this idempotency key is already in progress")
-		case SagaStateCompensating, SagaStateFailed:
+		case SagaStateCompensating, SagaStateFailed, SagaStateStuck:
 			reason := "checkout failed"
 			if existing.FailureReason != nil && *existing.FailureReason != "" {
 				reason = *existing.FailureReason
@@ -178,10 +202,20 @@ func (s *orderSagaOrchestrator) ExecuteCheckoutSaga(
 		return nil, utils.WrapError(utils.ErrCodeInternal, "failed to check saga idempotency", err)
 	}
 
-	// Resolve Customer
+	// Resolve Customer: trust verified JWT claims when UserID and Email are populated
+	// so burst traffic does not overload the identity service.
 	var user *OrderCustomer
-	if cust, ok := GetOrderCustomerFromContext(ctx); ok && cust.UserUUID == userUUID && cust.UserID > 0 && cust.UserFullname != "" && cust.UserEmail != "" {
-		user = cust
+	if cust, ok := GetOrderCustomerFromContext(ctx); ok && cust.UserUUID == userUUID && cust.UserID > 0 && cust.UserEmail != "" {
+		resolved := *cust
+		if resolved.UserFullname == "" {
+			fullName := strings.TrimSpace(input.ShippingName)
+			if fullName == "" {
+				fullName = resolved.UserEmail
+			}
+			resolved.FullName = fullName
+			resolved.UserFullname = fullName
+		}
+		user = &resolved
 	} else {
 		var err error
 		user, err = s.userReader.GetByUUID(ctx, userUUID)
@@ -193,20 +227,85 @@ func (s *orderSagaOrchestrator) ExecuteCheckoutSaga(
 		}
 	}
 
+	// Pre-validate item UUIDs, duplicate keys, and look up active flash sale metadata
+	// in Redis before persisting a saga or calling catalog/carrier services, so sold-out
+	// flash-sale losers fail fast at the Redis Lua gate.
+	productMapInput := make(map[string]int32, len(input.Items))
+	uniqueProductUUIDMap := make(map[uuid.UUID]struct{}, len(input.Items))
+	parsedVariantUUIDs := make(map[int]uuid.UUID, len(input.Items))
+	flashLineMeta := make(map[int]fskeys.ItemMeta)
+	flashRequests := make([]flashsale.ReserveItemRequest, 0)
+	nowUnix := time.Now().UTC().Unix()
+
 	orderUUID := uuid.New()
 	orderNumber := GenerateOrderNumber(user.UserID)
+
+	for i, item := range input.Items {
+		itemKey := item.ProductUUID
+		var variantStr string
+		if item.VariantUUID != nil && strings.TrimSpace(*item.VariantUUID) != "" {
+			variantStr = strings.TrimSpace(*item.VariantUUID)
+			itemKey = item.ProductUUID + ":" + variantStr
+			vUUID, vParseErr := uuid.Parse(variantStr)
+			if vParseErr != nil {
+				return nil, utils.NewError(utils.ErrCodeBadRequest, "Invalid variant UUID: "+*item.VariantUUID)
+			}
+			parsedVariantUUIDs[i] = vUUID
+		}
+		if _, exists := productMapInput[itemKey]; exists {
+			return nil, utils.NewError(utils.ErrCodeBadRequest, "Duplicate product in order")
+		}
+		productMapInput[itemKey] = item.Quantity
+
+		parsed, parseErr := uuid.Parse(item.ProductUUID)
+		if parseErr != nil {
+			return nil, utils.NewError(utils.ErrCodeBadRequest, "Invalid product UUID: "+item.ProductUUID)
+		}
+		uniqueProductUUIDMap[parsed] = struct{}{}
+
+		if s.flashSalePort != nil {
+			meta, found, fsErr := s.flashSalePort.LookupItem(ctx, item.ProductUUID, variantStr)
+			if fsErr != nil {
+				return nil, fsErr
+			}
+			// Only apply flash sale pricing & reservation when within the active campaign window;
+			// pre-warmed scheduled campaigns before starts_at sell at regular price.
+			if found && nowUnix >= meta.StartUnix && nowUnix < meta.EndUnix {
+				flashLineMeta[i] = meta
+				flashRequests = append(flashRequests, flashsale.ReserveItemRequest{
+					OrderUUID:        orderUUID.String(),
+					UserUUID:         user.UserUuid.String(),
+					SaleUUID:         meta.SaleUUID,
+					ItemKey:          meta.ItemKey,
+					Quantity:         item.Quantity,
+					ExpectedSaleUUID: meta.SaleUUID,
+				})
+			}
+		}
+	}
 
 	payloadBytes, err := json.Marshal(input)
 	if err != nil {
 		return nil, utils.WrapError(utils.ErrCodeBadRequest, "invalid order payload", err)
 	}
 
-	stepValidate := SagaStepValidate
+	stepInitial := SagaStepValidate
 	snapshot := SagaSnapshot{
 		OrderUUID:   orderUUID,
 		OrderNumber: orderNumber,
 		UserUUID:    userUUID,
 		UserID:      user.UserID,
+	}
+	if len(flashRequests) > 0 {
+		stepInitial = SagaStepReserveFlashSale
+		snapshot.FlashReservations = make([]SagaFlashReservation, len(flashRequests))
+		for i, fr := range flashRequests {
+			snapshot.FlashReservations[i] = SagaFlashReservation{
+				SaleUUID: fr.SaleUUID,
+				ItemKey:  fr.ItemKey,
+				Quantity: fr.Quantity,
+			}
+		}
 	}
 	snapBytes, _ := json.Marshal(snapshot)
 
@@ -215,7 +314,7 @@ func (s *orderSagaOrchestrator) ExecuteCheckoutSaga(
 		OrderUuid:      orderUUID,
 		UserUuid:       userUUID,
 		IdempotencyKey: idempotencyKey,
-		LastStep:       &stepValidate,
+		LastStep:       &stepInitial,
 		Payload:        payloadBytes,
 		Snapshot:       snapBytes,
 	})
@@ -231,135 +330,245 @@ func (s *orderSagaOrchestrator) ExecuteCheckoutSaga(
 		return nil, utils.WrapError(utils.ErrCodeInternal, "failed to initialize order saga", err)
 	}
 
-	checkpoint := func(step string) error {
+	checkpoint := func(stepCtx context.Context, step string) error {
 		sBytes, err := json.Marshal(snapshot)
 		if err != nil {
 			return err
 		}
-		_, err = s.sagaRepo.UpdateStep(ctx, nil, orderUUID, &step, sBytes)
+		_, err = s.sagaRepo.UpdateStep(stepCtx, nil, orderUUID, &step, sBytes)
 		if err != nil {
 			logger.Log.Warn().Err(err).Str("step", step).Str("order_uuid", orderUUID.String()).Msg("Failed to update saga step checkpoint")
 		}
 		return err
 	}
 
-	/* ====================== STEP 1: VALIDATE ====================== */
-	productMapInput := make(map[string]int32, len(input.Items))
-	productUUIDs := make([]uuid.UUID, len(input.Items))
-	for i, item := range input.Items {
-		if _, exists := productMapInput[item.ProductUUID]; exists {
-			s.compensateAndFail(ctx, orderUUID, "Duplicate product in order", SagaStepValidate)
-			return nil, utils.NewError(utils.ErrCodeBadRequest, "Duplicate product in order")
+	/* ====================== STEP 1: RESERVE_FLASH_SALE (fail-fast in Redis) ====================== */
+	if len(flashRequests) > 0 && s.flashSalePort != nil {
+		reserved, fsErr := s.flashSalePort.ReserveOrderItems(ctx, orderUUID.String(), user.UserUuid.String(), flashRequests)
+		if fsErr != nil {
+			s.compensateAndFail(ctx, orderUUID, fmt.Sprintf("Flash sale reservation failed: %v", fsErr), SagaStepReserveFlashSale)
+			return nil, fsErr
 		}
-		productMapInput[item.ProductUUID] = item.Quantity
-
-		parsed, err := uuid.Parse(item.ProductUUID)
-		if err != nil {
-			s.compensateAndFail(ctx, orderUUID, "Invalid product UUID: "+item.ProductUUID, SagaStepValidate)
-			return nil, utils.NewError(utils.ErrCodeBadRequest, "Invalid product UUID: "+item.ProductUUID)
+		snapshot.FlashSaleReserved = true
+		snapshot.FlashReservations = make([]SagaFlashReservation, len(reserved))
+		for i, r := range reserved {
+			snapshot.FlashReservations[i] = SagaFlashReservation{
+				SaleUUID: r.SaleUUID,
+				ItemKey:  r.ItemKey,
+				Quantity: r.Quantity,
+				Price:    r.Price,
+			}
 		}
-		productUUIDs[i] = parsed
 	}
 
-	productSnapshots, err := s.catalogPort.GetProductsForCheckout(ctx, productUUIDs)
+	// Detach from client request cancellation once an external reservation succeeds
+	// so post-reservation validation, stock reservation, and compensation cannot be aborted.
+	postReserveCtx := ctx
+	var postReserveCancel context.CancelFunc
+	if snapshot.FlashSaleReserved {
+		var cancel context.CancelFunc
+		postReserveCtx, cancel = context.WithTimeout(context.WithoutCancel(ctx), 30*time.Second)
+		postReserveCancel = cancel
+		defer postReserveCancel()
+	}
+
+	/* ====================== STEP 2: VALIDATE ====================== */
+	productUUIDs := make([]uuid.UUID, 0, len(uniqueProductUUIDMap))
+	for pu := range uniqueProductUUIDMap {
+		productUUIDs = append(productUUIDs, pu)
+	}
+
+	productSnapshots, err := s.catalogPort.GetProductsForCheckout(postReserveCtx, productUUIDs)
 	if err != nil {
-		s.compensateAndFail(ctx, orderUUID, "Product catalog lookup failed", SagaStepValidate)
+		s.compensateAndFail(postReserveCtx, orderUUID, "Product catalog lookup failed", SagaStepValidate)
 		return nil, err
 	}
-	if len(productSnapshots) != len(input.Items) {
-		s.compensateAndFail(ctx, orderUUID, "One or more products not found", SagaStepValidate)
+	if len(productSnapshots) < len(productUUIDs) {
+		s.compensateAndFail(postReserveCtx, orderUUID, "One or more products not found", SagaStepValidate)
 		return nil, utils.NewError(utils.ErrCodeNotFound, "One or more products not found")
 	}
 
 	for _, item := range input.Items {
 		p, ok := productSnapshots[item.ProductUUID]
 		if !ok {
-			s.compensateAndFail(ctx, orderUUID, "Product not found: "+item.ProductUUID, SagaStepValidate)
+			s.compensateAndFail(postReserveCtx, orderUUID, "Product not found: "+item.ProductUUID, SagaStepValidate)
 			return nil, utils.NewError(utils.ErrCodeNotFound, "Product not found: "+item.ProductUUID)
 		}
 		if p.Status != ProductStatusActive {
-			s.compensateAndFail(ctx, orderUUID, "Product unavailable: "+item.ProductUUID, SagaStepValidate)
+			s.compensateAndFail(postReserveCtx, orderUUID, "Product unavailable: "+item.ProductUUID, SagaStepValidate)
 			return nil, utils.NewError(utils.ErrCodeBadRequest, "Product is unavailable: "+item.ProductUUID)
+		}
+	}
+
+	// Resolve variant details (price, sku, title, image) when variant_uuid is supplied
+	type resolvedVariantInfo struct {
+		variantUUID  uuid.UUID
+		variantTitle string
+		price        float64
+		sku          string
+		imageURL     *string
+	}
+	resolvedVariants := make(map[int]resolvedVariantInfo)
+	for i, item := range input.Items {
+		if vUUID, hasVariant := parsedVariantUUIDs[i]; hasVariant {
+			pUUID, _ := uuid.Parse(item.ProductUUID)
+			variants, vErr := s.catalogPort.GetVariantsForCheckout(postReserveCtx, pUUID)
+			if vErr != nil {
+				logger.Log.Warn().Err(vErr).Str("product_uuid", item.ProductUUID).Msg("Failed to fetch product variants from catalog")
+			}
+			var matchedVariant *CheckoutVariantSnapshot
+			for vi := range variants {
+				if variants[vi].VariantUUID == vUUID {
+					matchedVariant = &variants[vi]
+					break
+				}
+			}
+			if matchedVariant == nil {
+				s.compensateAndFail(postReserveCtx, orderUUID, "Product variant not found or unavailable", SagaStepValidate)
+				return nil, utils.NewError(utils.ErrCodeNotFound, "Product variant not found or unavailable")
+			}
+			resolvedVariants[i] = resolvedVariantInfo{
+				variantUUID:  matchedVariant.VariantUUID,
+				variantTitle: matchedVariant.Title,
+				price:        matchedVariant.Price,
+				sku:          matchedVariant.SKU,
+				imageURL:     matchedVariant.ImageURL,
+			}
 		}
 	}
 
 	deductItems := make([]DeductItem, len(input.Items))
 	sagaDeductItems := make([]SagaDeductItem, len(input.Items))
 	priceInputs := make([]ItemPriceInput, len(input.Items))
-	prodIDToSnapshot := make(map[int32]CheckoutProductSnapshot, len(input.Items))
+	totalWeight := 0
 	for i, item := range input.Items {
 		p := productSnapshots[item.ProductUUID]
+		price := p.Price
+		name := p.ProductName
+		if rv, ok := resolvedVariants[i]; ok {
+			price = rv.price
+			name = p.ProductName + " (" + rv.variantTitle + ")"
+		}
+
+		isFlash := false
+		if meta, ok := flashLineMeta[i]; ok {
+			isFlash = true
+			price = meta.Price
+		}
+
+		itemWeight := p.Weight
+		if itemWeight <= 0 {
+			itemWeight = 250
+		}
+		totalWeight += itemWeight * int(item.Quantity)
+
+		itemVariantUUID := ""
+		if item.VariantUUID != nil {
+			itemVariantUUID = strings.TrimSpace(*item.VariantUUID)
+		}
 		deductItems[i] = DeductItem{
 			ProductUUID: item.ProductUUID,
+			VariantUUID: itemVariantUUID,
 			Quantity:    item.Quantity,
 		}
 		sagaDeductItems[i] = SagaDeductItem{
 			ProductUUID: item.ProductUUID,
+			VariantUUID: itemVariantUUID,
 			ProductID:   p.ProductID,
 			Quantity:    item.Quantity,
 		}
 		priceInputs[i] = ItemPriceInput{
 			ProductID:   p.ProductID,
-			ProductName: p.ProductName,
-			Price:       p.Price,
+			ProductName: name,
+			Price:       price,
 			Quantity:    item.Quantity,
+			IsFlashSale: isFlash,
 		}
-		prodIDToSnapshot[p.ProductID] = p
 	}
 	snapshot.DeductItems = sagaDeductItems
 
 	// Pricing calculation
-	ctxWithCust := WithOrderCustomer(ctx, user)
+	ctxWithCust := WithOrderCustomer(postReserveCtx, user)
 
-	// G7 FIX: Validate or calculate shipping fee server-side via carrier
+	// Server-side shipping fee calculation is mandatory whenever shippingValidator is wired.
 	effectiveShippingFee := input.ShippingFee
-	if s.shippingValidator != nil && input.DistrictID != nil && input.WardCode != nil && *input.DistrictID > 0 && strings.TrimSpace(*input.WardCode) != "" {
+	if s.shippingValidator != nil {
+		if input.DistrictID == nil || *input.DistrictID <= 0 || input.WardCode == nil || strings.TrimSpace(*input.WardCode) == "" {
+			s.compensateAndFail(postReserveCtx, orderUUID, "Shipping district_id and ward_code are required", SagaStepValidate)
+			return nil, utils.NewError(utils.ErrCodeBadRequest, "Shipping district_id and ward_code are required")
+		}
 		provider := "ghn"
-		if input.ShippingProvider != nil && *input.ShippingProvider != "" {
+		if input.ShippingProvider != nil && strings.TrimSpace(*input.ShippingProvider) != "" {
 			provider = *input.ShippingProvider
 		}
 		validatedFee, vErr := s.shippingValidator.ValidateOrCalculateShippingFee(
-			ctx, provider, *input.DistrictID, *input.WardCode, 500, 0, input.ShippingFee,
+			postReserveCtx, provider, *input.DistrictID, strings.TrimSpace(*input.WardCode), totalWeight, 0, input.ShippingFee,
 		)
-		if vErr == nil {
-			effectiveShippingFee = validatedFee
-		} else {
-			logger.Log.Warn().Err(vErr).Msg("Failed to validate shipping fee via carrier, using sanitized client fee")
+		if vErr != nil {
+			s.compensateAndFail(postReserveCtx, orderUUID, fmt.Sprintf("Shipping fee calculation failed: %v", vErr), SagaStepValidate)
+			return nil, utils.WrapError(utils.ErrCodeServiceUnavailable, "Unable to calculate shipping fee, please try again", vErr)
 		}
+		effectiveShippingFee = validatedFee
 	} else if effectiveShippingFee < 0 {
 		effectiveShippingFee = 0
 	}
 
+	var couponLockKey string
+	if input.CouponCode != nil && strings.TrimSpace(*input.CouponCode) != "" && s.cache != nil {
+		cleanCouponCode := strings.ToUpper(strings.TrimSpace(*input.CouponCode))
+		couponLockKey = fmt.Sprintf("lock:coupon:%s:%d", cleanCouponCode, user.UserID)
+		acquired, lockErr := s.cache.SetNX(couponLockKey, "1", 10*time.Second)
+		if lockErr != nil {
+			logger.Log.Warn().Err(lockErr).Str("coupon_lock_key", couponLockKey).Msg("Failed to check coupon lock")
+		} else if !acquired {
+			s.compensateAndFail(postReserveCtx, orderUUID, "Coupon is currently being applied in another checkout request", SagaStepValidate)
+			return nil, utils.NewError(utils.ErrCodeConflict, "Coupon is currently being applied in another checkout request")
+		}
+		defer func() {
+			if couponLockKey != "" {
+				_ = s.cache.Del(couponLockKey)
+			}
+		}()
+	}
+
 	pricingResult, err := s.pricingService.CalculateOrderTotals(ctxWithCust, priceInputs, input.CouponCode, user.UserID, effectiveShippingFee, time.Now())
 	if err != nil {
-		s.compensateAndFail(ctx, orderUUID, fmt.Sprintf("Pricing calculation failed: %v", err), SagaStepValidate)
+		s.compensateAndFail(postReserveCtx, orderUUID, fmt.Sprintf("Pricing calculation failed: %v", err), SagaStepValidate)
 		return nil, err
 	}
 	snapshot.AppliedCouponID = pricingResult.AppliedCouponID
 	snapshot.AppliedCouponCode = pricingResult.AppliedCouponCode
 
+	if postReserveCancel == nil {
+		var cancel context.CancelFunc
+		postReserveCtx, cancel = context.WithTimeout(context.WithoutCancel(ctx), 30*time.Second)
+		postReserveCancel = cancel
+		defer postReserveCancel()
+	}
+
 	// G4 FIX: Record intent checkpoint with items before initiating stock deduction side-effects
-	if err := checkpoint(SagaStepReserveStock); err != nil {
-		s.compensateAndFail(ctx, orderUUID, fmt.Sprintf("Failed to checkpoint before stock reservation: %v", err), SagaStepValidate)
+	if err := checkpoint(postReserveCtx, SagaStepReserveStock); err != nil {
+		s.compensateAndFail(postReserveCtx, orderUUID, fmt.Sprintf("Failed to checkpoint before stock reservation: %v", err), SagaStepValidate)
 		return nil, utils.WrapError(utils.ErrCodeInternal, "failed to checkpoint saga state", err)
 	}
 
-	/* ====================== STEP 2: RESERVE_STOCK ====================== */
-	if err := s.stockPort.LockAndDeductStockWithRef(ctx, deductItems, orderUUID.String(), "order", &user.UserID, nil); err != nil {
-		s.compensateAndFail(ctx, orderUUID, fmt.Sprintf("Stock deduction failed: %v", err), SagaStepReserveStock)
+	/* ====================== STEP 3: RESERVE_STOCK ====================== */
+	if err := s.stockPort.LockAndDeductStockWithRef(postReserveCtx, deductItems, orderUUID.String(), "order", &user.UserID, nil); err != nil {
+		s.compensateAndFail(postReserveCtx, orderUUID, fmt.Sprintf("Stock deduction failed: %v", err), SagaStepReserveStock)
 		return nil, err
 	}
 	snapshot.StockReserved = true
-	_ = checkpoint(SagaStepReserveStock)
+
+	_ = checkpoint(postReserveCtx, SagaStepReserveStock)
 
 	/* ====================== STEP 3: APPLY_COUPON ====================== */
 	if pricingResult.AppliedCouponID != nil && s.couponPort != nil {
-		if err := s.couponPort.LockAndApplyCoupon(ctx, *pricingResult.AppliedCouponID, user.UserID, 0, &orderUUID); err != nil {
-			s.compensateAndFail(ctx, orderUUID, fmt.Sprintf("Coupon application failed: %v", err), SagaStepApplyCoupon)
+		if err := s.couponPort.LockAndApplyCoupon(postReserveCtx, *pricingResult.AppliedCouponID, user.UserID, 0, &orderUUID); err != nil {
+			s.compensateAndFail(postReserveCtx, orderUUID, fmt.Sprintf("Coupon application failed: %v", err), SagaStepApplyCoupon)
 			return nil, err
 		}
 		snapshot.CouponApplied = true
-		_ = checkpoint(SagaStepApplyCoupon)
+		_ = checkpoint(postReserveCtx, SagaStepApplyCoupon)
 	}
 
 	/* ====================== STEP 4: PERSIST_ORDER & ATOMIC CONFIRM ====================== */
@@ -367,7 +576,7 @@ func (s *orderSagaOrchestrator) ExecuteCheckoutSaga(
 	var purchasedProductIDs []int32
 	var createdOrderItems []sqlc.GetOrderItemsByOrderIDRow
 
-	err = s.txManager.WithTx(ctx, func(txCtx context.Context) error {
+	err = s.txManager.WithTx(postReserveCtx, func(txCtx context.Context) error {
 		tx, _ := db.GetTx(txCtx)
 
 		// G1 FIX: Explicitly supply orderUUID to eliminate PersistedOrderUUID divergence
@@ -404,11 +613,30 @@ func (s *orderSagaOrchestrator) ExecuteCheckoutSaga(
 		createdOrderItems = make([]sqlc.GetOrderItemsByOrderIDRow, len(pricingResult.Items))
 
 		for i, item := range pricingResult.Items {
-			snap := prodIDToSnapshot[item.ProductID]
+			origItem := input.Items[i]
+			snap := productSnapshots[origItem.ProductUUID]
 			purchasedProductIDs[i] = item.ProductID
 			if snap.ProductUUID != uuid.Nil {
 				purchasedProductUUIDStrings = append(purchasedProductUUIDStrings, snap.ProductUUID.String())
 			}
+
+			var variantUUID *uuid.UUID
+			var variantTitle *string
+			var flashSaleUUID *uuid.UUID
+			itemImg := snap.ProductImageURL
+			if rv, ok := resolvedVariants[i]; ok {
+				variantUUID = &rv.variantUUID
+				variantTitle = &rv.variantTitle
+				if rv.imageURL != nil && *rv.imageURL != "" {
+					itemImg = rv.imageURL
+				}
+			}
+			if fm, ok := flashLineMeta[i]; ok {
+				if parsedFS, fsParseErr := uuid.Parse(fm.SaleUUID); fsParseErr == nil {
+					flashSaleUUID = &parsedFS
+				}
+			}
+
 			createdItemParams := sqlc.CreateOrderItemParams{
 				OrderItemOrderID:         order.OrderID,
 				OrderItemProductID:       item.ProductID,
@@ -418,8 +646,11 @@ func (s *orderSagaOrchestrator) ExecuteCheckoutSaga(
 				OrderItemSubtotal:        utils.FloatToNumeric(item.Subtotal),
 				OrderItemProductUuid:     snap.ProductUUID,
 				OrderItemProductSlug:     snap.ProductSlug,
-				OrderItemProductImageUrl: snap.ProductImageURL,
+				OrderItemProductImageUrl: itemImg,
 				OrderItemOrderUuid:       orderUUID,
+				OrderItemVariantUuid:     variantUUID,
+				OrderItemVariantTitle:    variantTitle,
+				OrderItemFlashSaleUuid:   flashSaleUUID,
 			}
 
 			createdItem, err := s.orderItemStore.Create(txCtx, tx, createdItemParams)
@@ -464,11 +695,14 @@ func (s *orderSagaOrchestrator) ExecuteCheckoutSaga(
 				OrderItemCreatedAt:       createdAt,
 				OrderItemProductUuid:     snap.ProductUUID,
 				OrderItemProductSlug:     snap.ProductSlug,
-				OrderItemProductImageUrl: snap.ProductImageURL,
+				OrderItemProductImageUrl: itemImg,
 				OrderItemOrderUuid:       orderUUID,
+				OrderItemVariantUuid:     variantUUID,
+				OrderItemVariantTitle:    variantTitle,
+				OrderItemFlashSaleUuid:   flashSaleUUID,
 				ProductUuid:              snap.ProductUUID,
 				ProductSlug:              snap.ProductSlug,
-				ProductImageUrl:          snap.ProductImageURL,
+				ProductImageUrl:          itemImg,
 			}
 		}
 
@@ -498,14 +732,26 @@ func (s *orderSagaOrchestrator) ExecuteCheckoutSaga(
 			).WithItemUUIDs(purchasedProductUUIDStrings)
 			items := make([]events.OrderCreatedItem, 0, len(createdOrderItems))
 			for _, item := range createdOrderItems {
+				var vStr *string
+				if item.OrderItemVariantUuid != nil {
+					s := item.OrderItemVariantUuid.String()
+					vStr = &s
+				}
+				var fsStr *string
+				if item.OrderItemFlashSaleUuid != nil {
+					s := item.OrderItemFlashSaleUuid.String()
+					fsStr = &s
+				}
 				items = append(items, events.OrderCreatedItem{
-					ItemUUID:    item.OrderItemUuid.String(),
-					ProductID:   item.OrderItemProductID,
-					ProductUUID: item.OrderItemProductUuid.String(),
-					ProductName: item.OrderItemProductName,
-					Price:       utils.NumericToFloat(item.OrderItemPrice),
-					Quantity:    item.OrderItemQuantity,
-					Subtotal:    utils.NumericToFloat(item.OrderItemSubtotal),
+					ItemUUID:      item.OrderItemUuid.String(),
+					ProductID:     item.OrderItemProductID,
+					ProductUUID:   item.OrderItemProductUuid.String(),
+					VariantUUID:   vStr,
+					FlashSaleUUID: fsStr,
+					ProductName:   item.OrderItemProductName,
+					Price:         utils.NumericToFloat(item.OrderItemPrice),
+					Quantity:      item.OrderItemQuantity,
+					Subtotal:      utils.NumericToFloat(item.OrderItemSubtotal),
 				})
 			}
 			outboxPayload = outboxPayload.WithItems(items).WithOrderAmounts(
@@ -533,16 +779,12 @@ func (s *orderSagaOrchestrator) ExecuteCheckoutSaga(
 	})
 
 	if err != nil {
-		s.compensateAndFail(ctx, orderUUID, fmt.Sprintf("Order persistence failed: %v", err), SagaStepPersistOrder)
+		s.compensateAndFail(postReserveCtx, orderUUID, fmt.Sprintf("Order persistence failed: %v", err), SagaStepPersistOrder)
 		return nil, err
 	}
 
-	snapshot.OrderPersisted = true
-	snapshot.OrderID = order.OrderID
-	snapshot.PersistedOrderUUID = &orderUUID
-	snapshot.PurchasedProductIDs = purchasedProductIDs
-	snapshot.OutboxEmitted = true
-	_ = checkpoint(SagaStepComplete)
+	// In-tx CAS Confirm already atomically transitions STARTED -> CONFIRMED inside the
+	// order persistence transaction, so no post-confirm checkpoint is needed.
 
 	// Việc dọn giỏ được chuyển giao hoàn toàn cho event OrderCreated -> OrderConsumer(cartService).
 
@@ -553,13 +795,26 @@ func (s *orderSagaOrchestrator) ExecuteCheckoutSaga(
 
 func (s *orderSagaOrchestrator) compensateAndFail(ctx context.Context, orderUUID uuid.UUID, reason string, failedStep string) {
 	logger.Log.Warn().Str("order_uuid", orderUUID.String()).Str("failed_step", failedStep).Str("reason", reason).Msg("Saga checkout failed: initiating compensation")
-	if compErr := s.CompensateSaga(ctx, orderUUID, reason); compErr != nil {
+	baseCtx := ctx
+	if baseCtx == nil {
+		baseCtx = context.Background()
+	}
+	compCtx, cancel := context.WithTimeout(context.WithoutCancel(baseCtx), 10*time.Second)
+	defer cancel()
+	if compErr := s.CompensateSaga(compCtx, orderUUID, reason); compErr != nil {
 		logger.Log.Error().Err(compErr).Str("order_uuid", orderUUID.String()).Msg("Saga compensation encountered failure, scheduled for retry")
 	}
 }
 
 func (s *orderSagaOrchestrator) CompensateSaga(ctx context.Context, orderUUID uuid.UUID, failureReason string) error {
-	saga, err := s.sagaRepo.GetByOrderUUID(ctx, orderUUID)
+	baseCtx := ctx
+	if baseCtx == nil {
+		baseCtx = context.Background()
+	}
+	compCtx, cancel := context.WithTimeout(context.WithoutCancel(baseCtx), 10*time.Second)
+	defer cancel()
+
+	saga, err := s.sagaRepo.GetByOrderUUID(compCtx, orderUUID)
 	if err != nil {
 		return fmt.Errorf("failed to load saga state for compensation: %w", err)
 	}
@@ -570,7 +825,7 @@ func (s *orderSagaOrchestrator) CompensateSaga(ctx context.Context, orderUUID uu
 		return nil
 	}
 
-	if saga.State == SagaStateFailed {
+	if saga.State == SagaStateFailed || saga.State == SagaStateStuck {
 		return nil
 	}
 
@@ -579,15 +834,9 @@ func (s *orderSagaOrchestrator) CompensateSaga(ctx context.Context, orderUUID uu
 		_ = json.Unmarshal(saga.Snapshot, &snapshot)
 	}
 
-	// If order was already persisted in DB, roll forward to CONFIRMED rather than cancelling
-	if snapshot.OrderPersisted {
-		logger.Log.Info().Str("order_uuid", orderUUID.String()).Msg("Order was already persisted, rolling forward saga to CONFIRMED")
-		_, err := s.sagaRepo.Confirm(ctx, nil, orderUUID)
-		return err
-	}
-
-	// CAS claim transition: STARTED -> COMPENSATING
-	_, err = s.sagaRepo.ClaimForCompensation(ctx, nil, orderUUID, &failureReason)
+	// CAS claim transition: STARTED -> COMPENSATING.
+	// Note: In-tx CAS Confirm inside PERSIST_ORDER already guarantees CONFIRMED sagas never reach here.
+	_, err = s.sagaRepo.ClaimForCompensation(compCtx, nil, orderUUID, &failureReason)
 	if err != nil {
 		logger.Log.Warn().Err(err).Str("order_uuid", orderUUID.String()).Msg("ClaimForCompensation CAS check")
 	}
@@ -597,38 +846,54 @@ func (s *orderSagaOrchestrator) CompensateSaga(ctx context.Context, orderUUID uu
 	// 1. Compensate APPLY_COUPON -> Release coupon usage
 	if (snapshot.CouponApplied || snapshot.AppliedCouponID != nil) && s.couponPort != nil {
 		if snapshot.AppliedCouponID != nil {
-			if err := s.couponPort.ReleaseCoupon(ctx, *snapshot.AppliedCouponID, snapshot.OrderID, &orderUUID); err != nil {
+			if err := s.couponPort.ReleaseCoupon(compCtx, *snapshot.AppliedCouponID, snapshot.OrderID, &orderUUID); err != nil {
 				compErrors = append(compErrors, fmt.Sprintf("release_coupon: %v", err))
 			}
 		}
 	}
 
-	// 2. Compensate RESERVE_STOCK -> Restore stock (Unconditional if deduct items recorded)
+	// 2. Compensate RESERVE_FLASH_SALE -> Idempotent Redis Lua release before stock restore
+	if (snapshot.FlashSaleReserved || len(snapshot.FlashReservations) > 0) && s.flashSalePort != nil {
+		if _, err := s.flashSalePort.ReleaseOrder(compCtx, orderUUID.String()); err != nil {
+			compErrors = append(compErrors, fmt.Sprintf("release_flash_sale: %v", err))
+		}
+	}
+
+	// 3. Compensate RESERVE_STOCK -> Restore stock (refType "order_cancel" avoids colliding with "order" deduction)
 	if len(snapshot.DeductItems) > 0 && s.stockPort != nil {
 		restoreItems := make([]RestoreItem, len(snapshot.DeductItems))
 		for i, it := range snapshot.DeductItems {
 			restoreItems[i] = RestoreItem{
-				ProductID: it.ProductID,
-				Quantity:  it.Quantity,
+				ProductID:   it.ProductID,
+				ProductUUID: it.ProductUUID,
+				VariantUUID: it.VariantUUID,
+				Quantity:    it.Quantity,
 			}
 		}
 		note := "Saga compensation for order " + orderUUID.String()
-		if err := s.stockPort.RestoreStockWithRef(ctx, restoreItems, orderUUID.String(), "order", &snapshot.UserID, &note); err != nil {
+		if err := s.stockPort.RestoreStockWithRef(compCtx, restoreItems, orderUUID.String(), "order_cancel", &snapshot.UserID, &note); err != nil {
 			compErrors = append(compErrors, fmt.Sprintf("restore_stock: %v", err))
 		}
 	}
 
 	// 4. Update saga terminal state
 	if len(compErrors) == 0 {
-		_, err := s.sagaRepo.MarkFailed(ctx, nil, orderUUID, &failureReason)
+		_, err := s.sagaRepo.MarkFailed(compCtx, nil, orderUUID, &failureReason)
 		return err
 	}
 
-	// Partial failure during compensation: schedule exponential retry
+	// Partial failure during compensation: schedule exponential retry (bounded by maxSagaCompensationAttempts -> STUCK)
 	errSummary := fmt.Sprintf("%s | compensation_failures: %s", failureReason, strings.Join(compErrors, "; "))
-	_, retryErr := s.sagaRepo.ScheduleRetry(ctx, nil, orderUUID, &errSummary)
+	_, retryErr := s.sagaRepo.ScheduleRetry(compCtx, nil, orderUUID, &errSummary)
 	if retryErr != nil {
 		return fmt.Errorf("compensation failed (%s) and schedule retry failed: %w", errSummary, retryErr)
+	}
+	if saga.Attempts+1 >= maxSagaCompensationAttempts {
+		logger.Log.Error().
+			Str("order_uuid", orderUUID.String()).
+			Str("failure_reason", errSummary).
+			Int32("attempts", saga.Attempts+1).
+			Msg("Saga compensation exceeded max attempts and transitioned to STUCK")
 	}
 
 	return fmt.Errorf("compensation incomplete, scheduled for retry: %s", errSummary)

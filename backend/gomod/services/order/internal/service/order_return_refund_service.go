@@ -170,9 +170,15 @@ func (s *orderReturnService) AdminUpdateReturnStatus(ctx context.Context, userUU
 					if it.OrderItemProductUuid != uuid.Nil {
 						productUUID = it.OrderItemProductUuid.String()
 					}
+					var variantUUID *string
+					if it.OrderItemVariantUuid != nil {
+						vStr := it.OrderItemVariantUuid.String()
+						variantUUID = &vStr
+					}
 					restockItems[i] = events.ReturnRestockItem{
 						ProductID:   it.OrderItemProductID,
 						ProductUUID: productUUID,
+						VariantUUID: variantUUID,
 						Quantity:    it.OrderItemQuantity,
 						Restock:     true,
 					}

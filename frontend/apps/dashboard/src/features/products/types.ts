@@ -8,6 +8,7 @@ export interface ProductVariant {
   attributes: Record<string, string>
   position: number
   status: 'Active' | 'Inactive' | string
+  stock?: number
   created_at: string
   updated_at: string
 }
@@ -21,6 +22,7 @@ export interface CreateVariantInput {
   attributes: Record<string, string>
   position?: number
   status?: 1 | 2
+  stock?: number
 }
 
 export interface UpdateVariantInput {
@@ -32,6 +34,7 @@ export interface UpdateVariantInput {
   attributes?: Record<string, string>
   position?: number
   status?: 1 | 2
+  stock?: number
 }
 
 export interface Product {

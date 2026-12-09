@@ -2,7 +2,13 @@
 
 import React, { useState } from "react";
 import { useRouter } from "next/navigation";
-import type { Product, Review, ReviewSummary } from "@/lib/api-server";
+import {
+  findFlashSaleItem,
+  type ActiveFlashSale,
+  type Product,
+  type Review,
+  type ReviewSummary,
+} from "@/lib/api-server";
 import { formatCurrency } from "@/lib/format";
 import { getImageUrl } from "@/lib/utils";
 import { useCartStore } from "@/stores/cart-store";
@@ -26,12 +32,16 @@ interface ProductDetailViewProps {
   product: Product;
   initialSummary?: ReviewSummary | null;
   initialReviews?: Review[];
+  activeFlashSale?: ActiveFlashSale | null;
+  initialVariantUuid?: string;
 }
 
 export function ProductDetailView({
   product,
   initialSummary,
   initialReviews,
+  activeFlashSale,
+  initialVariantUuid,
 }: ProductDetailViewProps) {
   const router = useRouter();
   const { addItem, setBuyNowItem } = useCartStore();
@@ -49,7 +59,12 @@ export function ProductDetailView({
   const [activeImageIndex, setActiveImageIndex] = useState(0);
   const [selectedVariantUuid, setSelectedVariantUuid] = useState<
     string | undefined
-  >(undefined);
+  >(() =>
+    initialVariantUuid &&
+    product.variants?.some((v) => v.uuid === initialVariantUuid)
+      ? initialVariantUuid
+      : undefined,
+  );
   const [quantity, setQuantity] = useState(1);
   const [activeTab, setActiveTab] = useState<"desc" | "specs">("desc");
 
@@ -66,11 +81,40 @@ export function ProductDetailView({
     ? product.variants?.find((v) => v.uuid === selectedVariantUuid)
     : undefined;
 
-  const currentPrice = activeVariant ? activeVariant.price : product.price;
+  const activeFlashItem = findFlashSaleItem(
+    activeFlashSale,
+    product.uuid,
+    activeVariant?.uuid,
+  );
+  const regularPrice = activeVariant ? activeVariant.price : product.price;
+  const currentPrice = activeFlashItem
+    ? activeFlashItem.sale_price
+    : regularPrice;
   const currentStock = activeVariant
     ? (activeVariant.stock_quantity ?? product.stock)
     : product.stock;
-  const isInStock = currentStock > 0;
+  const isFlashSoldOut = Boolean(
+    activeFlashItem && activeFlashItem.remaining <= 0,
+  );
+  const isInStock = currentStock > 0 && !isFlashSoldOut;
+  const maxOrderQty = activeFlashItem
+    ? Math.max(
+        1,
+        Math.min(
+          currentStock || 1,
+          Math.max(1, activeFlashItem.remaining),
+          Math.max(1, activeFlashItem.per_user_limit),
+        ),
+      )
+    : currentStock || 99;
+  const effectiveQuantity = Math.max(1, Math.min(quantity, maxOrderQty));
+
+  const flashDiscountPercent =
+    activeFlashItem && regularPrice > activeFlashItem.sale_price
+      ? Math.round(
+          ((regularPrice - activeFlashItem.sale_price) / regularPrice) * 100,
+        )
+      : 0;
 
   const activeImage =
     (activeVariant?.image_url && getImageUrl(activeVariant.image_url)) ||
@@ -125,14 +169,14 @@ export function ProductDetailView({
       name: product.name,
       price: currentPrice,
       image: activeImage,
-      quantity,
+      quantity: effectiveQuantity,
       selectedSize: activeVariant?.size || activeVariant?.attributes?.["Size"] || activeVariant?.attributes?.["size"],
       selectedColor: activeVariant?.color || activeVariant?.attributes?.["Color"] || activeVariant?.attributes?.["color"],
       sku: activeVariant?.sku || product.sku,
       stockQuantity: currentStock,
     });
 
-    toast.success(`Added ${quantity} "${product.name}" to cart!`);
+    toast.success(`Added ${effectiveQuantity} "${product.name}" to cart!`);
   };
 
   const handleBuyNow = () => {
@@ -163,7 +207,7 @@ export function ProductDetailView({
       name: product.name,
       price: currentPrice,
       image: activeImage,
-      quantity,
+      quantity: effectiveQuantity,
       selectedSize: activeVariant?.size || activeVariant?.attributes?.["Size"] || activeVariant?.attributes?.["size"],
       selectedColor: activeVariant?.color || activeVariant?.attributes?.["Color"] || activeVariant?.attributes?.["color"],
       sku: activeVariant?.sku || product.sku,
@@ -283,11 +327,53 @@ export function ProductDetailView({
           <div className="h-px bg-[#E2E8F0]" />
 
           {/* Price Block */}
-          <div className="flex items-baseline gap-3">
-            <span className="font-heading text-2xl sm:text-3xl font-bold text-[#0F172A]">
-              {formatCurrency(currentPrice)}
-            </span>
-          </div>
+          {activeFlashItem ? (
+            <div className="rounded-md border border-[#F26522]/30 bg-[#FFF7ED] p-3.5 space-y-2">
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <span className="inline-flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded bg-[#F26522] text-white">
+                  <Zap className="w-3 h-3 fill-white" />
+                  Flash Sale
+                </span>
+                <span className="text-[11px] font-bold text-[#9A3412]">
+                  Limit {activeFlashItem.per_user_limit} per customer
+                </span>
+              </div>
+              <div className="flex items-baseline gap-2.5 flex-wrap">
+                <span className="font-heading text-2xl sm:text-3xl font-extrabold text-[#F26522]">
+                  {formatCurrency(activeFlashItem.sale_price)}
+                </span>
+                {regularPrice > activeFlashItem.sale_price && (
+                  <span className="text-sm text-[#64748B] line-through">
+                    {formatCurrency(regularPrice)}
+                  </span>
+                )}
+                {flashDiscountPercent > 0 && (
+                  <span className="text-xs font-extrabold px-1.5 py-0.5 rounded bg-[#F26522]/15 text-[#F26522]">
+                    -{flashDiscountPercent}%
+                  </span>
+                )}
+              </div>
+              <div className="flex items-center justify-between gap-2 text-[11px] font-semibold">
+                <span className="text-[#C2410C]">
+                  {activeFlashItem.remaining > 0
+                    ? `Only ${activeFlashItem.remaining} of ${activeFlashItem.quota} flash slots left`
+                    : "Flash sale slots sold out"}
+                </span>
+                <span className="text-[#64748B]">
+                  {activeFlashSale?.title}
+                </span>
+              </div>
+              <p className="text-[11px] text-[#64748B]">
+                Coupons and promo codes do not apply to flash sale items.
+              </p>
+            </div>
+          ) : (
+            <div className="flex items-baseline gap-3">
+              <span className="font-heading text-2xl sm:text-3xl font-bold text-[#0F172A]">
+                {formatCurrency(currentPrice)}
+              </span>
+            </div>
+          )}
 
           {/* Variant Selector */}
           {product.variants && product.variants.length > 0 && (
@@ -389,19 +475,19 @@ export function ProductDetailView({
             <div className="flex items-center border border-[#E2E8F0] rounded-md h-10 sm:h-9 bg-white shadow-xs">
               <button
                 type="button"
-                onClick={() => setQuantity((q) => Math.max(1, q - 1))}
+                onClick={() => setQuantity(Math.max(1, effectiveQuantity - 1))}
                 className="w-10 sm:w-8 h-full flex items-center justify-center text-[#64748B] hover:text-[#0F172A] hover:bg-[#F8FAFC] rounded-l-md transition-colors"
                 aria-label="Decrease quantity"
               >
                 <Minus className="w-3.5 h-3.5" />
               </button>
               <span className="w-10 sm:w-9 h-full flex items-center justify-center text-xs font-bold text-[#0F172A]">
-                {quantity}
+                {effectiveQuantity}
               </span>
               <button
                 type="button"
                 onClick={() =>
-                  setQuantity((q) => Math.min(currentStock || 99, q + 1))
+                  setQuantity(Math.min(maxOrderQty, effectiveQuantity + 1))
                 }
                 className="w-10 sm:w-8 h-full flex items-center justify-center text-[#64748B] hover:text-[#0F172A] hover:bg-[#F8FAFC] rounded-r-md transition-colors"
                 aria-label="Increase quantity"
@@ -410,7 +496,11 @@ export function ProductDetailView({
               </button>
             </div>
             <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#64748B]">
-              {isInStock ? `In Stock (${currentStock} units)` : "Out of Stock"}
+              {isFlashSoldOut
+                ? "Flash Sale Sold Out"
+                : isInStock
+                  ? `In Stock (${currentStock} units)`
+                  : "Out of Stock"}
             </span>
           </div>
 

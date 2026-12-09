@@ -196,8 +196,13 @@ func (s *checkoutService) CreateOrder(ctx context.Context, userUUID uuid.UUID, i
 
 	deductItems := make([]DeductItem, len(input.Items))
 	for i, item := range input.Items {
+		itemVariantUUID := ""
+		if item.VariantUUID != nil {
+			itemVariantUUID = strings.TrimSpace(*item.VariantUUID)
+		}
 		deductItems[i] = DeductItem{
 			ProductUUID: item.ProductUUID,
+			VariantUUID: itemVariantUUID,
 			Quantity:    item.Quantity,
 		}
 	}

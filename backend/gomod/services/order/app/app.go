@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/signal"
 	"strconv"
+	"strings"
 	"syscall"
 	"time"
 
@@ -30,6 +31,7 @@ import (
 	"goshop/services/order/contract"
 	"goshop/services/order/internal/db/sqlc"
 	v1dto "goshop/services/order/internal/dto"
+	orderflashsale "goshop/services/order/internal/flashsale"
 	ordergrpc "goshop/services/order/internal/grpc"
 	orderhandler "goshop/services/order/internal/handler"
 	"goshop/services/order/internal/migrations"
@@ -335,6 +337,8 @@ func New(cfg *config.Config) (*App, error) {
 
 	// Services
 	pricingService := orderservice.NewOrderPricingService(couponPort)
+	shippingValidator := orderservice.NewOrderShippingValidator(shippingFactory)
+	flashSaleEngine := orderflashsale.NewEngine(redisClient)
 	sagaOrchestrator := orderservice.NewOrderSagaOrchestrator(
 		sagaRepo,
 		txManager,
@@ -349,7 +353,7 @@ func New(cfg *config.Config) (*App, error) {
 		trackingRepo,
 		cacheService,
 		outboxRepo,
-	)
+	).WithShippingValidator(shippingValidator).WithFlashSalePort(flashSaleEngine)
 	orderService := orderservice.NewOrderService(
 		txManager,
 		pricingService,
@@ -364,6 +368,15 @@ func New(cfg *config.Config) (*App, error) {
 		redisClient,
 		outboxRepo,
 	)
+	orderService.SetFlashSalePort(flashSaleEngine)
+
+	checkoutEngine := strings.ToLower(strings.TrimSpace(utils.GetEnv("CHECKOUT_ENGINE", "saga")))
+	if checkoutEngine != "legacy" {
+		orderService.SetCheckoutService(sagaOrchestrator)
+		logger.Log.Info().Str("checkout_engine", "saga").Msg("Order checkout engine wired to OrderSagaOrchestrator")
+	} else {
+		logger.Log.Info().Str("checkout_engine", "legacy").Msg("Order checkout engine wired to legacy OrderCheckoutService")
+	}
 
 	// Kafka & Workers
 	brokerLogger := utils.NewLoggerWithPath("order", "order_kafka.log", "info")

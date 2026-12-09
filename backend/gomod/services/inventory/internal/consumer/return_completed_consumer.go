@@ -27,10 +27,11 @@ func (c *ReturnCompletedConsumer) Apply(ctx context.Context, body []byte) error 
 		OrderUUID   string `json:"order_uuid"`
 		OrderNumber string `json:"order_number"`
 		Items       []struct {
-			ProductID   int32  `json:"product_id"`
-			ProductUUID string `json:"product_uuid"`
-			Quantity    int32  `json:"quantity"`
-			Restock     bool   `json:"restock"`
+			ProductID   int32   `json:"product_id"`
+			ProductUUID string  `json:"product_uuid"`
+			VariantUUID *string `json:"variant_uuid,omitempty"`
+			Quantity    int32   `json:"quantity"`
+			Restock     bool    `json:"restock"`
 		} `json:"items"`
 	}
 	if err := json.Unmarshal(body, &event); err != nil {
@@ -45,6 +46,7 @@ func (c *ReturnCompletedConsumer) Apply(ctx context.Context, body []byte) error 
 		items = append(items, inventorydto.RestoreItem{
 			ProductID:   item.ProductID,
 			ProductUUID: item.ProductUUID,
+			VariantUUID: item.VariantUUID,
 			Quantity:    item.Quantity,
 		})
 	}

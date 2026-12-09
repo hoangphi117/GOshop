@@ -1232,7 +1232,7 @@ func TestOrderService_CancelOrder(t *testing.T) {
 		assert.Contains(t, err.Error(), "failed to cancel order")
 	})
 
-	t.Run("Case 8: InventoryService RestoreStock Failure - Transaction Aborts", func(t *testing.T) {
+	t.Run("Case 8: Outbox Insert Failure - Transaction Aborts", func(t *testing.T) {
 		mockUserRepo := &MockUserRepository{
 			GetByUUIDFunc: func(ctx context.Context, u uuid.UUID) (sqlc.User, error) {
 				return baseUser, nil
@@ -1251,22 +1251,22 @@ func TestOrderService_CancelOrder(t *testing.T) {
 				return baseOrderItems, nil
 			},
 		}
-		mockStockPort := &MockOrderStockPort{
-			RestoreStockWithRefFunc: func(ctx context.Context, items []orderservice.RestoreItem, refID string, refType string, actorID *int32, note *string) error {
-				return errors.New("cannot restore stock for deleted product")
+		mockOutbox := &MockOutboxRepository{
+			InsertFunc: func(ctx context.Context, tx pgx.Tx, aggType, aggID, eventType string, payload any) (sqlc.OutboxEvent, error) {
+				return sqlc.OutboxEvent{}, errors.New("outbox insert failed")
 			},
 		}
 
 		svc := newTestOrderService(testOrderServiceDeps{
-			stockPort:     mockStockPort,
 			orderRepo:     mockOrderRepo,
 			orderItemRepo: mockOrderItemRepo,
 			userRepo:      mockUserRepo,
+			outboxRepo:    mockOutbox,
 		})
 
 		_, err := svc.CancelOrder(ctx, userUUID, orderUUID, nil)
 		require.Error(t, err)
-		assert.Contains(t, err.Error(), "failed to restore product stock")
+		assert.Contains(t, err.Error(), "failed to insert order cancelled outbox event")
 	})
 
 	t.Run("Case 9: TrackingRepo InsertEvent Failure - Transaction Aborts", func(t *testing.T) {
@@ -1375,12 +1375,13 @@ func TestOrderService_CancelOrder(t *testing.T) {
 		// Assert Order
 		assert.Equal(t, "Cancelled", cancelledOrder.Status)
 
-		// Assert Restored Stock
-		require.Len(t, restoredItems, 2)
-		assert.Equal(t, int32(101), restoredItems[0].ProductID)
-		assert.Equal(t, int32(2), restoredItems[0].Quantity)
-		assert.Equal(t, int32(102), restoredItems[1].ProductID)
-		assert.Equal(t, int32(1), restoredItems[1].Quantity)
+		// Assert no synchronous gRPC stock restore (owned by inventory order.cancelled consumer)
+		assert.Empty(t, restoredItems)
+		require.Len(t, outboxCancelledEvt.Items, 2)
+		assert.Equal(t, int32(101), outboxCancelledEvt.Items[0].ProductID)
+		assert.Equal(t, int32(2), outboxCancelledEvt.Items[0].Quantity)
+		assert.Equal(t, int32(102), outboxCancelledEvt.Items[1].ProductID)
+		assert.Equal(t, int32(1), outboxCancelledEvt.Items[1].Quantity)
 
 		// Assert Tracking Event
 		assert.Equal(t, int32(500), trackingEvent.EventOrderID)
@@ -1591,17 +1592,27 @@ func TestOrderService_CancelExpiredOrder(t *testing.T) {
 			},
 		}
 
+		outboxInserted := false
+		mockOutbox := &MockOutboxRepository{
+			InsertFunc: func(ctx context.Context, tx pgx.Tx, aggType, aggID, eventType string, payload any) (sqlc.OutboxEvent, error) {
+				outboxInserted = true
+				return sqlc.OutboxEvent{EventID: 1}, nil
+			},
+		}
+
 		svc := newTestOrderService(testOrderServiceDeps{
 			stockPort:     mockStockPort,
 			orderRepo:     mockOrderRepo,
 			orderItemRepo: mockOrderItemRepo,
 			trackingRepo:  mockTracking,
+			outboxRepo:    mockOutbox,
 		})
 
 		err := svc.CancelExpiredOrder(ctx, orderUUID)
 		require.NoError(t, err)
 		assert.True(t, orderCancelled)
-		assert.True(t, stockRestored)
+		assert.False(t, stockRestored, "Synchronous gRPC restore must not run; inventory order.cancelled consumer owns post-order restores")
+		assert.True(t, outboxInserted)
 		assert.True(t, trackingRecorded)
 	})
 }

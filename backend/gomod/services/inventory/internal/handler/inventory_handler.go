@@ -95,6 +95,16 @@ func (h *InventoryHandler) AdjustStock(ctx *gin.Context) {
 }
 
 func (h *InventoryHandler) GetStock(ctx *gin.Context) {
+	variantUUIDs := ctx.QueryArray("variant_uuids")
+	if len(variantUUIDs) > 0 {
+		stocks, err := h.svc.GetVariantStock(ctx.Request.Context(), variantUUIDs)
+		if err != nil {
+			utils.ResponseError(ctx, err)
+			return
+		}
+		utils.ResponseSuccess(ctx, http.StatusOK, "Variant stock retrieved successfully", stocks)
+		return
+	}
 	productUUIDs := ctx.QueryArray("product_uuids")
 	stocks, err := h.svc.GetStock(ctx.Request.Context(), productUUIDs, nil)
 	if err != nil {

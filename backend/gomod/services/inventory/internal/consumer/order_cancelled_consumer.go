@@ -27,9 +27,10 @@ func (c *OrderCancelledConsumer) Apply(ctx context.Context, body []byte) error {
 		OrderNumber string `json:"order_number"`
 		Reason      string `json:"reason"`
 		Items       []struct {
-			ProductID   int32  `json:"product_id"`
-			ProductUUID string `json:"product_uuid"`
-			Quantity    int32  `json:"quantity"`
+			ProductID   int32   `json:"product_id"`
+			ProductUUID string  `json:"product_uuid"`
+			VariantUUID *string `json:"variant_uuid,omitempty"`
+			Quantity    int32   `json:"quantity"`
 		} `json:"items"`
 	}
 	if err := json.Unmarshal(body, &event); err != nil {
@@ -46,12 +47,16 @@ func (c *OrderCancelledConsumer) Apply(ctx context.Context, body []byte) error {
 	if refID == "" {
 		return fmt.Errorf("order.cancelled event carries neither order_uuid nor order_number")
 	}
+	if event.OrderUUID != "" && event.OrderNumber != "" && event.OrderNumber != event.OrderUUID {
+		ctx = inventoryservice.WithLegacyRestoreRefID(ctx, event.OrderNumber)
+	}
 
 	items := make([]inventorydto.RestoreItem, 0, len(event.Items))
 	for _, item := range event.Items {
 		items = append(items, inventorydto.RestoreItem{
 			ProductID:   item.ProductID,
 			ProductUUID: item.ProductUUID,
+			VariantUUID: item.VariantUUID,
 			Quantity:    item.Quantity,
 		})
 	}

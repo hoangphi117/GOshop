@@ -1,0 +1,37 @@
+# Dedicated load-test environment override (never use in production).
+# Raises per-IP rate limits via standard env configuration so 500-VU local k6
+# runs do not trigger 429 Too Many Requests.
+#
+# Usage:
+#   docker compose -f docker-compose.dev.yml -f docker-compose.loadtest.yml up -d api order catalog identity inventory
+services:
+  api:
+    environment:
+      - RATE_LIMITER_PUBLIC_SEC=2000
+      - RATE_LIMITER_PUBLIC_BURST=2000
+      - RATE_LIMITER_INTERNAL_SEC=5000
+      - RATE_LIMITER_INTERNAL_BURST=10000
+  order:
+    environment:
+      - RATE_LIMITER_PUBLIC_SEC=2000
+      - RATE_LIMITER_PUBLIC_BURST=2000
+      - RATE_LIMITER_INTERNAL_SEC=5000
+      - RATE_LIMITER_INTERNAL_BURST=10000
+  catalog:
+    environment:
+      - RATE_LIMITER_PUBLIC_SEC=2000
+      - RATE_LIMITER_PUBLIC_BURST=2000
+      - RATE_LIMITER_INTERNAL_SEC=5000
+      - RATE_LIMITER_INTERNAL_BURST=10000
+  identity:
+    environment:
+      - RATE_LIMITER_PUBLIC_SEC=2000
+      - RATE_LIMITER_PUBLIC_BURST=2000
+      - RATE_LIMITER_INTERNAL_SEC=5000
+      - RATE_LIMITER_INTERNAL_BURST=10000
+  inventory:
+    environment:
+      - RATE_LIMITER_PUBLIC_SEC=2000
+      - RATE_LIMITER_PUBLIC_BURST=2000
+      - RATE_LIMITER_INTERNAL_SEC=5000
+      - RATE_LIMITER_INTERNAL_BURST=10000

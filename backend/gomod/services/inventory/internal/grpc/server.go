@@ -61,6 +61,7 @@ func (s *InventoryGRPCServer) ReserveStock(ctx context.Context, req *inventoryv1
 	for i, it := range req.Items {
 		items[i] = dto.DeductItem{
 			ProductUUID: it.ProductUuid,
+			VariantUUID: referenceIDOrNil(it.VariantUuid),
 			Quantity:    it.Quantity,
 		}
 	}
@@ -93,9 +94,14 @@ func (s *InventoryGRPCServer) ReserveStock(ctx context.Context, req *inventoryv1
 
 	resItems := make([]*inventoryv1.ItemStockInfo, 0, len(stockMap))
 	for _, it := range stockMap {
+		vUUID := ""
+		if it.VariantUUID != nil {
+			vUUID = *it.VariantUUID
+		}
 		resItems = append(resItems, &inventoryv1.ItemStockInfo{
 			ProductId:         it.ProductID,
 			ProductUuid:       it.ProductUUID,
+			VariantUuid:       vUUID,
 			Quantity:          it.Quantity,
 			ReservedQuantity:  it.ReservedQuantity,
 			AvailableQuantity: it.AvailableQuantity,
@@ -118,6 +124,7 @@ func (s *InventoryGRPCServer) ReleaseStock(ctx context.Context, req *inventoryv1
 		items[i] = dto.RestoreItem{
 			ProductID:   it.ProductId,
 			ProductUUID: it.ProductUuid,
+			VariantUUID: referenceIDOrNil(it.VariantUuid),
 			Quantity:    it.Quantity,
 		}
 	}
@@ -158,16 +165,32 @@ func (s *InventoryGRPCServer) GetStock(ctx context.Context, req *inventoryv1.Get
 		return nil, status.Error(codes.InvalidArgument, "request cannot be nil")
 	}
 
-	stocks, err := s.inventoryService.GetStock(ctx, req.ProductUuids, req.ProductIds)
-	if err != nil {
-		return nil, status.Errorf(codes.Internal, "failed to get stock: %v", err)
+	var stocks []dto.ItemStockDTO
+	if len(req.ProductUuids) > 0 || len(req.ProductIds) > 0 {
+		productStocks, err := s.inventoryService.GetStock(ctx, req.ProductUuids, req.ProductIds)
+		if err != nil {
+			return nil, status.Errorf(codes.Internal, "failed to get stock: %v", err)
+		}
+		stocks = append(stocks, productStocks...)
+	}
+	if len(req.VariantUuids) > 0 {
+		variantStocks, err := s.inventoryService.GetVariantStock(ctx, req.VariantUuids)
+		if err != nil {
+			return nil, status.Errorf(codes.Internal, "failed to get variant stock: %v", err)
+		}
+		stocks = append(stocks, variantStocks...)
 	}
 
 	items := make([]*inventoryv1.ItemStockInfo, len(stocks))
 	for i, st := range stocks {
+		vUUID := ""
+		if st.VariantUUID != nil {
+			vUUID = *st.VariantUUID
+		}
 		items[i] = &inventoryv1.ItemStockInfo{
 			ProductId:         st.ProductID,
 			ProductUuid:       st.ProductUUID,
+			VariantUuid:       vUUID,
 			Quantity:          st.Quantity,
 			ReservedQuantity:  st.ReservedQuantity,
 			AvailableQuantity: st.AvailableQuantity,
@@ -237,6 +260,7 @@ func (s *InventoryGRPCServer) AdjustStock(ctx context.Context, req *inventoryv1.
 
 	movement, err := s.inventoryService.AdjustStock(ctx, actorUUID, actorName, dto.AdjustStockInput{
 		ProductUUID:    req.ProductUuid,
+		VariantUUID:    referenceIDOrNil(req.VariantUuid),
 		ProductID:      productID,
 		QuantityChange: req.QuantityChange,
 		ChangeType:     req.ChangeType,
@@ -252,6 +276,10 @@ func (s *InventoryGRPCServer) AdjustStock(ctx context.Context, req *inventoryv1.
 	if movement.ProductID != nil {
 		pID = *movement.ProductID
 	}
+	vUUID := ""
+	if movement.VariantUUID != nil {
+		vUUID = *movement.VariantUUID
+	}
 
 	return &inventoryv1.AdjustStockResponse{
 		Success:      true,
@@ -260,6 +288,7 @@ func (s *InventoryGRPCServer) AdjustStock(ctx context.Context, req *inventoryv1.
 		StockInfo: &inventoryv1.ItemStockInfo{
 			ProductId:         pID,
 			ProductUuid:       movement.ProductUUID,
+			VariantUuid:       vUUID,
 			Quantity:          movement.StockAfter,
 			ReservedQuantity:  0,
 			AvailableQuantity: movement.StockAfter,

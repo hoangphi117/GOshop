@@ -18,7 +18,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import { useProducts } from '@/features/products/hooks/use-products'
+import { useProducts, useProductVariants } from '@/features/products/hooks/use-products'
 import { useAdjustStock } from '../hooks/use-stock-movements'
 import { Loader2 } from 'lucide-react'
 
@@ -34,6 +34,7 @@ export function AdjustStockDialog({
   initialProductUUID,
 }: AdjustStockDialogProps) {
   const [productUUID, setProductUUID] = useState(initialProductUUID || '')
+  const [variantUUID, setVariantUUID] = useState<string>('')
   const [changeType, setChangeType] = useState<'RESTOCK' | 'MANUAL_ADJUSTMENT' | 'DAMAGED_DISCARD'>('RESTOCK')
   const [quantity, setQuantity] = useState<number>(10)
   const [isDeduct, setIsDeduct] = useState(false)
@@ -41,6 +42,7 @@ export function AdjustStockDialog({
 
   const { data: productsData } = useProducts({ limit: 100 })
   const products = (productsData?.data as unknown as Array<{ uuid: string; name: string; stock?: number; sku?: string }>) || []
+  const { data: variants = [] } = useProductVariants(productUUID || undefined)
 
   const adjustStockMutation = useAdjustStock()
 
@@ -53,6 +55,7 @@ export function AdjustStockDialog({
     adjustStockMutation.mutate(
       {
         product_uuid: productUUID,
+        variant_uuid: variantUUID || undefined,
         quantity_change: qtyChange,
         change_type: changeType,
         note: note.trim() || undefined,
@@ -60,6 +63,7 @@ export function AdjustStockDialog({
       {
         onSuccess: () => {
           onOpenChange(false)
+          setVariantUUID('')
           setQuantity(10)
           setNote('')
         },
@@ -93,7 +97,13 @@ export function AdjustStockDialog({
               <Label htmlFor='product-select' className='text-xs font-semibold'>
                 Product <span className='text-destructive'>*</span>
               </Label>
-              <Select value={productUUID} onValueChange={setProductUUID}>
+              <Select
+                value={productUUID}
+                onValueChange={(val) => {
+                  setProductUUID(val)
+                  setVariantUUID('')
+                }}
+              >
                 <SelectTrigger id='product-select' className='text-xs h-9'>
                   <SelectValue placeholder='Select a product...' />
                 </SelectTrigger>
@@ -106,6 +116,33 @@ export function AdjustStockDialog({
                 </SelectContent>
               </Select>
             </div>
+
+            {/* Optional Variant Select */}
+            {variants.length > 0 && (
+              <div className='grid gap-2'>
+                <Label htmlFor='variant-select' className='text-xs font-semibold'>
+                  Variant (Optional)
+                </Label>
+                <Select
+                  value={variantUUID || '__base__'}
+                  onValueChange={(val) => setVariantUUID(val === '__base__' ? '' : val)}
+                >
+                  <SelectTrigger id='variant-select' className='text-xs h-9'>
+                    <SelectValue placeholder='Base product stock' />
+                  </SelectTrigger>
+                  <SelectContent className='max-h-60'>
+                    <SelectItem value='__base__' className='text-xs'>
+                      Base Product Stock (No Variant)
+                    </SelectItem>
+                    {variants.map((v) => (
+                      <SelectItem key={v.uuid} value={v.uuid} className='text-xs'>
+                        {v.title} ({v.sku}) - Stock: {v.stock ?? 0}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
 
             {/* Change Type */}
             <div className='grid gap-2'>

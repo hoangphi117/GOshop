@@ -35,16 +35,17 @@ type OrderDTO struct {
 }
 
 type OrderItemDTO struct {
-	UUID         string  `json:"uuid"`
-	ProductUUID  string  `json:"product_uuid"`
-	ProductName  string  `json:"product_name"`
-	ProductSlug  string  `json:"product_slug,omitempty"`
-	ImageURL     string  `json:"image_url,omitempty"`
-	Price        float64 `json:"price"`
-	Quantity     int32   `json:"quantity"`
-	Subtotal     float64 `json:"subtotal"`
-	VariantUUID  *string `json:"variant_uuid,omitempty"`
-	VariantTitle *string `json:"variant_title,omitempty"`
+	UUID          string  `json:"uuid"`
+	ProductUUID   string  `json:"product_uuid"`
+	ProductName   string  `json:"product_name"`
+	ProductSlug   string  `json:"product_slug,omitempty"`
+	ImageURL      string  `json:"image_url,omitempty"`
+	Price         float64 `json:"price"`
+	Quantity      int32   `json:"quantity"`
+	Subtotal      float64 `json:"subtotal"`
+	VariantUUID   *string `json:"variant_uuid,omitempty"`
+	VariantTitle  *string `json:"variant_title,omitempty"`
+	FlashSaleUUID *string `json:"flash_sale_uuid,omitempty"`
 }
 
 type CreateOrderInput struct {
@@ -151,18 +152,24 @@ func MapToOrderItemRowDTO(item ordersqlc.GetOrderItemsByOrderIDRow) OrderItemDTO
 		u := item.OrderItemVariantUuid.String()
 		variantUUID = &u
 	}
+	var flashSaleUUID *string
+	if item.OrderItemFlashSaleUuid != nil {
+		u := item.OrderItemFlashSaleUuid.String()
+		flashSaleUUID = &u
+	}
 
 	return OrderItemDTO{
-		UUID:         item.OrderItemUuid.String(),
-		ProductUUID:  item.ProductUuid.String(),
-		ProductName:  item.OrderItemProductName,
-		ProductSlug:  item.ProductSlug,
-		ImageURL:     imageURL,
-		Price:        utils.NumericToFloat(item.OrderItemPrice),
-		Quantity:     item.OrderItemQuantity,
-		Subtotal:     utils.NumericToFloat(item.OrderItemSubtotal),
-		VariantUUID:  variantUUID,
-		VariantTitle: item.OrderItemVariantTitle,
+		UUID:          item.OrderItemUuid.String(),
+		ProductUUID:   item.ProductUuid.String(),
+		ProductName:   item.OrderItemProductName,
+		ProductSlug:   item.ProductSlug,
+		ImageURL:      imageURL,
+		Price:         utils.NumericToFloat(item.OrderItemPrice),
+		Quantity:      item.OrderItemQuantity,
+		Subtotal:      utils.NumericToFloat(item.OrderItemSubtotal),
+		VariantUUID:   variantUUID,
+		VariantTitle:  item.OrderItemVariantTitle,
+		FlashSaleUUID: flashSaleUUID,
 	}
 }
 

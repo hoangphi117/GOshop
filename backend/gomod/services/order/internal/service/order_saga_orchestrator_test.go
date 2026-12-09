@@ -703,3 +703,175 @@ func TestOrderSagaOrchestrator_G2_G3_UUIDPropagation(t *testing.T) {
 	assert.NotNil(t, capturedCouponOrderUUID)
 	assert.Equal(t, res.UUID, capturedCouponOrderUUID.String(), "Coupon orderUUID must match orderUUID")
 }
+
+func TestOrderSagaOrchestrator_ParityAndShippingHardening(t *testing.T) {
+	t.Run("Distinct variants of same product succeed with variant price and metadata", func(t *testing.T) {
+		ctx := context.Background()
+		mockSagaRepo, mockStockPort, mockCouponPort, mockOrderStore, mockOrderItemStore, mockTrackingStore, mockOutboxStore, mockCartPort, customer, prod1UUID, _ := setupSagaTestDependencies()
+		ctx = orderservice.WithOrderCustomer(ctx, customer)
+
+		v1UUID := uuid.New()
+		v2UUID := uuid.New()
+		v1Str := v1UUID.String()
+		v2Str := v2UUID.String()
+
+		mockSagaRepo.GetByIdempotencyKeyFunc = func(ctx context.Context, userUUID uuid.UUID, key string) (sqlc.OrderSaga, error) {
+			return sqlc.OrderSaga{}, pgx.ErrNoRows
+		}
+		mockSagaRepo.StartFunc = func(ctx context.Context, tx pgx.Tx, params sqlc.StartSagaParams) (sqlc.OrderSaga, error) {
+			return sqlc.OrderSaga{OrderUuid: params.OrderUuid, State: orderservice.SagaStateStarted}, nil
+		}
+		mockSagaRepo.ConfirmFunc = func(ctx context.Context, tx pgx.Tx, orderUUID uuid.UUID) (bool, error) {
+			return true, nil
+		}
+
+		mockCatalog := &MockCatalogPort{
+			GetProductsForCheckoutFunc: func(ctx context.Context, uuids []uuid.UUID) (map[string]orderservice.CheckoutProductSnapshot, error) {
+				require.Len(t, uuids, 1, "unique product UUIDs must be deduplicated")
+				return map[string]orderservice.CheckoutProductSnapshot{
+					prod1UUID: {ProductID: 10, ProductUUID: uuid.MustParse(prod1UUID), ProductName: "Phone", ProductSlug: "phone", Price: 100, Weight: 300, Status: orderservice.ProductStatusActive},
+				}, nil
+			},
+			GetVariantsForCheckoutFunc: func(ctx context.Context, productUUID uuid.UUID) ([]orderservice.CheckoutVariantSnapshot, error) {
+				return []orderservice.CheckoutVariantSnapshot{
+					{VariantUUID: v1UUID, Title: "128GB", SKU: "PH-128", Price: 120, Status: "active"},
+					{VariantUUID: v2UUID, Title: "256GB", SKU: "PH-256", Price: 150, Status: "active"},
+				}, nil
+			},
+		}
+
+		var capturedWeight int
+		var capturedShippingFee float64
+		mockShipping := &MockShippingValidatorPort{
+			ValidateOrCalculateShippingFeeFunc: func(ctx context.Context, provider string, districtID int, wardCode string, totalWeight int, insuranceValue float64, declaredFee float64) (float64, error) {
+				capturedWeight = totalWeight
+				return 35000, nil
+			},
+		}
+
+		mockPricing := &MockOrderPricingService{
+			CalculateOrderTotalsFunc: func(ctx context.Context, items []orderservice.ItemPriceInput, couponCode *string, userID int32, shippingFee float64, now time.Time) (*orderservice.OrderPricingResult, error) {
+				capturedShippingFee = shippingFee
+				return &orderservice.OrderPricingResult{
+					SubtotalAmount:   420,
+					ShippingFee:      shippingFee,
+					FinalTotalAmount: 420 + shippingFee,
+					Items: []orderservice.ItemPriceResult{
+						{ProductID: 10, ProductName: items[0].ProductName, Price: items[0].Price, Quantity: items[0].Quantity, Subtotal: 120},
+						{ProductID: 10, ProductName: items[1].ProductName, Price: items[1].Price, Quantity: items[1].Quantity, Subtotal: 300},
+					},
+				}, nil
+			},
+		}
+
+		var capturedItems []sqlc.CreateOrderItemParams
+		mockOrderStore.CreateFunc = func(ctx context.Context, params sqlc.CreateOrderParams) (sqlc.Order, error) {
+			return sqlc.Order{OrderID: 77, OrderUuid: params.OrderUuid, OrderNumber: params.OrderNumber, OrderShippingFee: params.OrderShippingFee}, nil
+		}
+		mockOrderItemStore.CreateFunc = func(ctx context.Context, tx pgx.Tx, params sqlc.CreateOrderItemParams) (sqlc.OrderItem, error) {
+			capturedItems = append(capturedItems, params)
+			return sqlc.OrderItem{OrderItemID: int32(len(capturedItems)), OrderItemOrderID: params.OrderItemOrderID}, nil
+		}
+
+		orch := orderservice.NewOrderSagaOrchestrator(
+			mockSagaRepo, testutils.NewNoopTxManager(), mockPricing, mockCatalog, mockStockPort,
+			mockOrderStore, mockOrderItemStore, &MockCustomerReader{}, mockCartPort, mockCouponPort,
+			mockTrackingStore, nil, mockOutboxStore,
+		).WithShippingValidator(mockShipping)
+
+		district := 1442
+		ward := "20101"
+		res, err := orch.ExecuteCheckoutSaga(ctx, customer.UserUUID, "idem-variant-ship", v1dto.CreateOrderInput{
+			ShippingName:    "Alice",
+			ShippingPhone:   "0901234567",
+			ShippingAddress: "123 Street",
+			DistrictID:      &district,
+			WardCode:        &ward,
+			ShippingFee:     0, // tampered client fee must be overridden by server validator
+			PaymentMethod:   1,
+			Items: []v1dto.CreateOrderItemInput{
+				{ProductUUID: prod1UUID, VariantUUID: &v1Str, Quantity: 1},
+				{ProductUUID: prod1UUID, VariantUUID: &v2Str, Quantity: 2},
+			},
+		})
+		require.NoError(t, err)
+		require.NotNil(t, res)
+		assert.Equal(t, 900, capturedWeight, "300g * (1 + 2) = 900g")
+		assert.Equal(t, float64(35000), capturedShippingFee)
+		require.Len(t, capturedItems, 2)
+		assert.Equal(t, v1UUID, *capturedItems[0].OrderItemVariantUuid)
+		assert.Equal(t, v2UUID, *capturedItems[1].OrderItemVariantUuid)
+	})
+
+	t.Run("Shipping validator wired + missing district/ward -> 400 BadRequest", func(t *testing.T) {
+		ctx := context.Background()
+		mockSagaRepo, mockStockPort, mockCouponPort, mockOrderStore, mockOrderItemStore, mockTrackingStore, mockOutboxStore, mockCartPort, customer, prod1UUID, _ := setupSagaTestDependencies()
+		ctx = orderservice.WithOrderCustomer(ctx, customer)
+
+		mockSagaRepo.GetByIdempotencyKeyFunc = func(ctx context.Context, userUUID uuid.UUID, key string) (sqlc.OrderSaga, error) {
+			return sqlc.OrderSaga{}, pgx.ErrNoRows
+		}
+		mockCatalog := &MockCatalogPort{
+			GetProductsForCheckoutFunc: func(ctx context.Context, uuids []uuid.UUID) (map[string]orderservice.CheckoutProductSnapshot, error) {
+				return map[string]orderservice.CheckoutProductSnapshot{
+					prod1UUID: {ProductID: 1, ProductUUID: uuid.MustParse(prod1UUID), ProductName: "Item", Price: 100, Status: orderservice.ProductStatusActive},
+				}, nil
+			},
+		}
+
+		orch := orderservice.NewOrderSagaOrchestrator(
+			mockSagaRepo, testutils.NewNoopTxManager(), &MockOrderPricingService{}, mockCatalog, mockStockPort,
+			mockOrderStore, mockOrderItemStore, &MockCustomerReader{}, mockCartPort, mockCouponPort,
+			mockTrackingStore, nil, mockOutboxStore,
+		).WithShippingValidator(&MockShippingValidatorPort{})
+
+		_, err := orch.ExecuteCheckoutSaga(ctx, customer.UserUUID, "idem-missing-addr", v1dto.CreateOrderInput{
+			Items: []v1dto.CreateOrderItemInput{{ProductUUID: prod1UUID, Quantity: 1}},
+		})
+		require.Error(t, err)
+		var appErr *utils.AppError
+		require.ErrorAs(t, err, &appErr)
+		assert.Equal(t, utils.ErrCodeBadRequest, appErr.Code)
+	})
+
+	t.Run("Shipping validator failure -> 503 ServiceUnavailable", func(t *testing.T) {
+		ctx := context.Background()
+		mockSagaRepo, mockStockPort, mockCouponPort, mockOrderStore, mockOrderItemStore, mockTrackingStore, mockOutboxStore, mockCartPort, customer, prod1UUID, _ := setupSagaTestDependencies()
+		ctx = orderservice.WithOrderCustomer(ctx, customer)
+
+		mockSagaRepo.GetByIdempotencyKeyFunc = func(ctx context.Context, userUUID uuid.UUID, key string) (sqlc.OrderSaga, error) {
+			return sqlc.OrderSaga{}, pgx.ErrNoRows
+		}
+		mockCatalog := &MockCatalogPort{
+			GetProductsForCheckoutFunc: func(ctx context.Context, uuids []uuid.UUID) (map[string]orderservice.CheckoutProductSnapshot, error) {
+				return map[string]orderservice.CheckoutProductSnapshot{
+					prod1UUID: {ProductID: 1, ProductUUID: uuid.MustParse(prod1UUID), ProductName: "Item", Price: 100, Status: orderservice.ProductStatusActive},
+				}, nil
+			},
+		}
+		mockShipping := &MockShippingValidatorPort{
+			ValidateOrCalculateShippingFeeFunc: func(ctx context.Context, provider string, districtID int, wardCode string, totalWeight int, insuranceValue float64, declaredFee float64) (float64, error) {
+				return 0, errors.New("ghn timeout")
+			},
+		}
+
+		orch := orderservice.NewOrderSagaOrchestrator(
+			mockSagaRepo, testutils.NewNoopTxManager(), &MockOrderPricingService{}, mockCatalog, mockStockPort,
+			mockOrderStore, mockOrderItemStore, &MockCustomerReader{}, mockCartPort, mockCouponPort,
+			mockTrackingStore, nil, mockOutboxStore,
+		).WithShippingValidator(mockShipping)
+
+		district := 1442
+		ward := "20101"
+		_, err := orch.ExecuteCheckoutSaga(ctx, customer.UserUUID, "idem-ship-503", v1dto.CreateOrderInput{
+			DistrictID: &district,
+			WardCode:   &ward,
+			Items:      []v1dto.CreateOrderItemInput{{ProductUUID: prod1UUID, Quantity: 1}},
+		})
+		require.Error(t, err)
+		var appErr *utils.AppError
+		require.ErrorAs(t, err, &appErr)
+		assert.Equal(t, utils.ErrCodeServiceUnavailable, appErr.Code)
+		assert.Contains(t, appErr.Message, "Unable to calculate shipping fee")
+	})
+}

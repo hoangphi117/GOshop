@@ -153,8 +153,10 @@ services:
       - ${REDIS_PASSWORD:?set REDIS_PASSWORD in backend/.env}
       - --maxmemory
       - 256mb
+      # volatile-lru evicts only TTL'd cache keys so persistent fs:* flash-sale
+      # keys (no EXPIRE) are immune to eviction until purged at ends_at + 24h.
       - --maxmemory-policy
-      - allkeys-lru
+      - volatile-lru
       - --appendonly
       - "yes"
     volumes:

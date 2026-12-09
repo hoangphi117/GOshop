@@ -101,3 +101,8 @@ __pycache__/
 
 # Generated Render environment - contains live secrets, never commit
 render.env
+
+# Load test tokens & run artifacts (contain live local JWTs)
+scripts/loadtest/.tokens.json
+scripts/loadtest/.race-summary.json
+

@@ -108,7 +108,9 @@ allow cart      goshop.order.v1        literal  Read Describe
 grp cart goshop.order.created
 
 allow catalog   goshop.review.v1       literal  Read Describe
+allow catalog   goshop.order.v1        literal  Read Describe
 grp catalog goshop.review.rating_updated
+grp catalog goshop.catalog.order_events
 
 allow notification goshop.             prefixed Read Describe
 # The queue literal has no "." prefix, but Broker.SubscribeToExchange always
@@ -148,6 +150,7 @@ allow inventory   goshop.order-return.v1.dlq literal Write Describe Read
 allow coupon      goshop.order.v1.dlq        literal Write Describe
 allow cart        goshop.order.v1.dlq        literal Write Describe
 allow catalog     goshop.review.v1.dlq       literal Write Describe
+allow catalog     goshop.order.v1.dlq        literal Write Describe
 allow worker      goshop.email.v1.dlq        literal Write Describe
 allow worker      goshop.user.v1.dlq         literal Write Describe
 allow worker      goshop.media.v1.dlq        literal Write Describe
