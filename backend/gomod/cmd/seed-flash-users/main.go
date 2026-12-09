@@ -49,17 +49,18 @@ func main() {
 	_ = godotenv.Load("../../.env", "../../../backend/.env", ".env")
 
 	var (
-		userCount    = flag.Int("count", 500, "number of distinct loadtest users to seed")
-		quota        = flag.Int("quota", 10, "flash sale slot quota")
-		perUserLimit = flag.Int("per-user-limit", 1, "per-user purchase limit")
-		baseURL      = flag.String("base-url", "http://localhost:8080", "API gateway base URL")
-		apiKey       = flag.String("api-key", os.Getenv("API_KEY"), "X-API-KEY header value")
-		identityDSN  = flag.String("identity-dsn", os.Getenv("IDENTITY_CONNECTION_STRING"), "Identity PostgreSQL DSN")
-		productUUID  = flag.String("product-uuid", "", "optional target product UUID (auto-selected when empty)")
-		salePrice    = flag.Float64("sale-price", 0, "optional flash sale price (defaults to 50% of product price)")
-		districtID   = flag.Int("district-id", 1442, "GHN shipping district_id for test orders")
-		wardCode     = flag.String("ward-code", "21211", "GHN shipping ward_code for test orders")
-		outPath      = flag.String("out", "../../../scripts/loadtest/.tokens.json", "output JSON path for tokens bundle")
+		userCount     = flag.Int("count", 500, "number of distinct loadtest users to seed")
+		quota         = flag.Int("quota", 10, "flash sale slot quota")
+		perUserLimit  = flag.Int("per-user-limit", 1, "per-user purchase limit")
+		baseURL       = flag.String("base-url", "http://localhost:8080", "API gateway base URL")
+		apiKey        = flag.String("api-key", os.Getenv("API_KEY"), "X-API-KEY header value")
+		identityDSN   = flag.String("identity-dsn", os.Getenv("IDENTITY_CONNECTION_STRING"), "Identity PostgreSQL DSN")
+		productUUID   = flag.String("product-uuid", "", "optional target product UUID (auto-selected when empty)")
+		salePrice     = flag.Float64("sale-price", 0, "optional flash sale price (defaults to 50% of product price)")
+		districtID    = flag.Int("district-id", 1442, "GHN shipping district_id for test orders")
+		wardCode      = flag.String("ward-code", "21211", "GHN shipping ward_code for test orders")
+		outPath       = flag.String("out", "../../../scripts/loadtest/.tokens.json", "output JSON path for tokens bundle")
+		skipFlashSale = flag.Bool("skip-flash-sale", false, "only seed users & mint tokens without creating a flash sale")
 	)
 	flag.Parse()
 
@@ -128,36 +129,42 @@ func main() {
 	cleanBase := strings.TrimRight(*baseURL, "/")
 	httpClient := &http.Client{Timeout: 15 * time.Second}
 
-	// 2. Resolve target product with stock >= quota.
-	chosenUUID := strings.TrimSpace(*productUUID)
-	chosenName := ""
-	chosenPrice := *salePrice
-	if chosenUUID == "" || chosenPrice <= 0 {
-		pUUID, pName, regularPrice, err := pickProduct(ctx, httpClient, cleanBase, *apiKey, chosenUUID, *quota)
-		if err != nil {
-			fatalf("pick product: %v", err)
-		}
-		chosenUUID = pUUID
-		chosenName = pName
-		if chosenPrice <= 0 {
-			chosenPrice = math.Max(1000, math.Round(regularPrice*0.5))
-		}
-	}
-
-	// 3. Create active flash sale campaign (validates inventory + warms Redis).
-	saleUUID, err := createActiveCampaign(
-		ctx,
-		httpClient,
-		cleanBase,
-		*apiKey,
-		adminToken,
-		chosenUUID,
-		chosenPrice,
-		*quota,
-		*perUserLimit,
+	var (
+		chosenUUID  = strings.TrimSpace(*productUUID)
+		chosenName  = ""
+		chosenPrice = *salePrice
+		saleUUID    = ""
 	)
-	if err != nil {
-		fatalf("create active flash sale: %v", err)
+
+	if !*skipFlashSale {
+		// 2. Resolve target product with stock >= quota.
+		if chosenUUID == "" || chosenPrice <= 0 {
+			pUUID, pName, regularPrice, err := pickProduct(ctx, httpClient, cleanBase, *apiKey, chosenUUID, *quota)
+			if err != nil {
+				fatalf("pick product: %v", err)
+			}
+			chosenUUID = pUUID
+			chosenName = pName
+			if chosenPrice <= 0 {
+				chosenPrice = math.Max(1000, math.Round(regularPrice*0.5))
+			}
+		}
+
+		// 3. Create active flash sale campaign (validates inventory + warms Redis).
+		saleUUID, err = createActiveCampaign(
+			ctx,
+			httpClient,
+			cleanBase,
+			*apiKey,
+			adminToken,
+			chosenUUID,
+			chosenPrice,
+			*quota,
+			*perUserLimit,
+		)
+		if err != nil {
+			fatalf("create active flash sale: %v", err)
+		}
 	}
 
 	bundle := tokensBundle{
@@ -190,8 +197,10 @@ func main() {
 		fatalf("write %s: %v", absOut, err)
 	}
 
-	fmt.Printf("Created active flash sale %s (product=%s, quota=%d, per_user_limit=%d, sale_price=%.0f)\n",
-		saleUUID, chosenUUID, *quota, *perUserLimit, chosenPrice)
+	if !*skipFlashSale {
+		fmt.Printf("Created active flash sale %s (product=%s, quota=%d, per_user_limit=%d, sale_price=%.0f)\n",
+			saleUUID, chosenUUID, *quota, *perUserLimit, chosenPrice)
+	}
 	fmt.Printf("Exported tokens bundle to %s\n", absOut)
 }
 
