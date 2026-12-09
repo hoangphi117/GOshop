@@ -72,14 +72,14 @@ Write-Host "=== Step 1: Post-race Redis & Postgres checks ==="
 $redisStock = Get-RedisStock
 Assert-Eq "Redis fs:stock after race" $redisStock 0
 
-$orderItemsCount = [int](Invoke-PsqlScalar $OrderDb "SELECT COUNT(*) FROM order_items WHERE order_item_flash_sale_uuid = '$saleUuid';")
-Assert-Eq "Postgres order_items count for flash sale" $orderItemsCount $quota
+$orderItemsCount = [int](Invoke-PsqlScalar $OrderDb "SELECT COUNT(*) FROM orders.order_items oi JOIN orders.orders o ON o.order_id = oi.order_item_order_id WHERE oi.order_item_flash_sale_uuid = '$saleUuid' AND o.order_status <> 5;")
+Assert-Eq "Postgres active order_items count for flash sale" $orderItemsCount $quota
 
 $soldCount = Wait-SoldCount $quota $ConsumerWaitSeconds
 Assert-Eq "Postgres catalog flash_sale_items.sold_count after drain" $soldCount $quota
 
 Write-Host "=== Step 2: Cancel $CancelCount winning orders and verify release ==="
-$rowsRaw = Invoke-PsqlScalar $OrderDb "SELECT o.order_uuid || ',' || o.order_user_uuid FROM orders o JOIN order_items oi ON oi.order_item_order_id = o.order_id WHERE oi.order_item_flash_sale_uuid = '$saleUuid' ORDER BY o.order_id ASC LIMIT $CancelCount;"
+$rowsRaw = Invoke-PsqlScalar $OrderDb "SELECT o.order_uuid || ',' || o.order_user_uuid FROM orders.orders o JOIN orders.order_items oi ON oi.order_item_order_id = o.order_id WHERE oi.order_item_flash_sale_uuid = '$saleUuid' AND o.order_status <> 5 ORDER BY o.order_id ASC LIMIT $CancelCount;"
 $targets = @()
 foreach ($line in ($rowsRaw -split "`r?`n")) {
     $trimmed = $line.Trim()

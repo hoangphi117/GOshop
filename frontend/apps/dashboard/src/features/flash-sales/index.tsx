@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useNavigate } from '@tanstack/react-router'
 import {
   Plus,
   Edit2,
@@ -9,10 +10,8 @@ import {
   Calendar,
 } from 'lucide-react'
 import { toast } from 'sonner'
-import { DashboardHeader } from '@/components/layout/dashboard-header'
-import { Main } from '@/components/layout/main'
-import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
 import {
   Table,
   TableBody,
@@ -22,8 +21,9 @@ import {
   TableRow,
 } from '@/components/ui/table'
 import { ConfirmDialog } from '@/components/confirm-dialog'
+import { DashboardHeader } from '@/components/layout/dashboard-header'
+import { Main } from '@/components/layout/main'
 import { useFlashSales, useFlashSaleMutations } from './hooks/use-flash-sales'
-import { FlashSaleDrawer } from './components/flash-sale-drawer'
 import type { FlashSale, FlashSaleStatus } from './types'
 
 const STATUS_FILTERS: Array<{ value: FlashSaleStatus | 'all'; label: string }> =
@@ -50,7 +50,7 @@ function getStatusBadge(status: FlashSaleStatus) {
   switch (status) {
     case 'active':
       return (
-        <Badge className='bg-emerald-600 hover:bg-emerald-600 text-white'>
+        <Badge className='bg-emerald-600 text-white hover:bg-emerald-600'>
           Active
         </Badge>
       )
@@ -70,12 +70,11 @@ function getStatusBadge(status: FlashSaleStatus) {
 }
 
 export function FlashSales() {
+  const navigate = useNavigate()
   const [page, setPage] = useState(1)
   const [statusFilter, setStatusFilter] = useState<FlashSaleStatus | 'all'>(
     'all'
   )
-  const [drawerOpen, setDrawerOpen] = useState(false)
-  const [editingSale, setEditingSale] = useState<FlashSale | null>(null)
   const [saleToCancel, setSaleToCancel] = useState<FlashSale | null>(null)
   const [saleToDelete, setSaleToDelete] = useState<FlashSale | null>(null)
   const [resyncingUuid, setResyncingUuid] = useState<string | null>(null)
@@ -93,13 +92,11 @@ export function FlashSales() {
   const pagination = data?.pagination
 
   const handleOpenCreate = () => {
-    setEditingSale(null)
-    setDrawerOpen(true)
+    navigate({ to: '/flash-sales/new' })
   }
 
   const handleOpenEdit = (sale: FlashSale) => {
-    setEditingSale(sale)
-    setDrawerOpen(true)
+    navigate({ to: '/flash-sales/$uuid', params: { uuid: sale.uuid } })
   }
 
   const handleResync = async (sale: FlashSale) => {
@@ -228,7 +225,10 @@ export function FlashSales() {
                   const totalRemaining = Math.max(0, totalQuota - totalSold)
                   const progressPct =
                     totalQuota > 0
-                      ? Math.min(100, Math.round((totalSold / totalQuota) * 100))
+                      ? Math.min(
+                          100,
+                          Math.round((totalSold / totalQuota) * 100)
+                        )
                       : 0
 
                   const canEdit = sale.status === 'scheduled'
@@ -270,7 +270,7 @@ export function FlashSales() {
                       </TableCell>
 
                       <TableCell className='min-w-[180px]'>
-                        <div className='flex items-center justify-between text-xs mb-1'>
+                        <div className='mb-1 flex items-center justify-between text-xs'>
                           <span className='font-semibold'>
                             {totalSold} / {totalQuota} sold
                           </span>
@@ -313,7 +313,7 @@ export function FlashSales() {
                             onClick={() => handleResync(sale)}
                             title={
                               canResync
-                                ? 'Resync Redis stock counters from ledger'
+                                ? 'Sync remaining stock'
                                 : 'Resync unavailable for ended/cancelled campaigns'
                             }
                           >
@@ -391,12 +391,6 @@ export function FlashSales() {
           </div>
         )}
       </Main>
-
-      <FlashSaleDrawer
-        open={drawerOpen}
-        onOpenChange={setDrawerOpen}
-        flashSale={editingSale}
-      />
 
       <ConfirmDialog
         open={Boolean(saleToCancel)}

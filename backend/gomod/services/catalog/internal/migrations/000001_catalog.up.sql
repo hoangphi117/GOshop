@@ -65,11 +65,13 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql;
 
+DROP TRIGGER IF EXISTS set_category_updated_at ON categories;
 CREATE TRIGGER set_category_updated_at
 BEFORE UPDATE ON categories
 FOR EACH ROW
 EXECUTE FUNCTION update_catalog_updated_at();
 
+DROP TRIGGER IF EXISTS set_product_updated_at ON products;
 CREATE TRIGGER set_product_updated_at
 BEFORE UPDATE ON products
 FOR EACH ROW

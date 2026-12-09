@@ -9,6 +9,7 @@ import type {
   ProductFormData,
   ProductListResult,
   ProductSuggestion,
+  ProductVariant,
 } from '../types'
 
 export interface ProductQueryParams {
@@ -94,6 +95,30 @@ export function useProduct(uuid?: string) {
     enabled: Boolean(uuid),
     staleTime: 5 * 60 * 1000,
     gcTime: 10 * 60 * 1000,
+  })
+}
+
+export function useProductVariants(productUuid?: string) {
+  return useQuery<ProductVariant[]>({
+    queryKey: ['product-variants', productUuid],
+    queryFn: async () => {
+      if (!productUuid) return []
+      const res = await fetchWithAuth(
+        `/api/v1/admin/products/${productUuid}/variants?active_only=true`,
+        { method: 'GET' }
+      )
+      const json = (await res.json().catch(() => ({}))) as {
+        data?: ProductVariant[]
+        error?: string
+        message?: string
+      }
+      if (!res.ok) {
+        throw new Error(json.error || json.message || 'Failed to fetch product variants')
+      }
+      return Array.isArray(json.data) ? json.data : []
+    },
+    enabled: Boolean(productUuid),
+    staleTime: 2 * 60 * 1000,
   })
 }
 

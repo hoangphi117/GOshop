@@ -399,3 +399,67 @@ func TestFlashSaleService_CreateWarmCancelResyncAndLedger(t *testing.T) {
 	_, stockStillExists := rdb.strings[stockKey]
 	assert.True(t, stockStillExists, "fs:stock must stay intact on cancel so pending orders release cleanly")
 }
+
+func TestFlashSaleService_RejectsDuplicateAndMixedScopeItems(t *testing.T) {
+	ctx := context.Background()
+	q := newFakeFlashSaleQuerier()
+	rdb := newFakeFlashSaleRedis()
+
+	prodUUID := uuid.New()
+	varUUID := uuid.New()
+	varStr := varUUID.String()
+	q.products[prodUUID] = catalogsqlc.GetProductsByUUIDsRow{
+		ProductID:    1,
+		ProductUuid:  prodUUID,
+		ProductName:  "Mechanical Keyboard",
+		ProductSlug:  "mechanical-keyboard",
+		ProductPrice: utils.FloatToNumeric(1500000),
+	}
+	q.variants[varUUID] = catalogsqlc.ProductVariant{
+		VariantID:   10,
+		VariantUuid: varUUID,
+		ProductID:   1,
+	}
+	inv := &fakeInvClient{stock: map[string]int32{prodUUID.String(): 50}}
+	svc := catalogservice.NewFlashSaleService(q, nil, inv, rdb)
+	now := time.Now().UTC()
+
+	// Exact duplicate (same product, both product-wide)
+	_, err := svc.CreateFlashSale(ctx, catalogdto.CreateFlashSaleInput{
+		Title:    "Dup Exact",
+		StartsAt: now.Add(10 * time.Minute),
+		EndsAt:   now.Add(2 * time.Hour),
+		Items: []catalogdto.FlashSaleItemInput{
+			{ProductUUID: prodUUID.String(), SalePrice: 1000000, Quota: 5, PerUserLimit: 1},
+			{ProductUUID: prodUUID.String(), SalePrice: 900000, Quota: 5, PerUserLimit: 1},
+		},
+	})
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "Duplicate flash sale item")
+
+	// Mixed scope: product-wide + specific variant of the same product
+	_, err = svc.CreateFlashSale(ctx, catalogdto.CreateFlashSaleInput{
+		Title:    "Mixed Scope Wide First",
+		StartsAt: now.Add(10 * time.Minute),
+		EndsAt:   now.Add(2 * time.Hour),
+		Items: []catalogdto.FlashSaleItemInput{
+			{ProductUUID: prodUUID.String(), SalePrice: 1000000, Quota: 5, PerUserLimit: 1},
+			{ProductUUID: prodUUID.String(), VariantUUID: &varStr, SalePrice: 950000, Quota: 5, PerUserLimit: 1},
+		},
+	})
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "Cannot combine a product-wide item with variant-specific items")
+
+	// Mixed scope reversed: specific variant first, product-wide second
+	_, err = svc.CreateFlashSale(ctx, catalogdto.CreateFlashSaleInput{
+		Title:    "Mixed Scope Variant First",
+		StartsAt: now.Add(10 * time.Minute),
+		EndsAt:   now.Add(2 * time.Hour),
+		Items: []catalogdto.FlashSaleItemInput{
+			{ProductUUID: prodUUID.String(), VariantUUID: &varStr, SalePrice: 950000, Quota: 5, PerUserLimit: 1},
+			{ProductUUID: prodUUID.String(), SalePrice: 1000000, Quota: 5, PerUserLimit: 1},
+		},
+	})
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "Cannot combine a product-wide item with variant-specific items")
+}

@@ -93,7 +93,8 @@ func (oh *OrderHandler) getRequestContext(ctx *gin.Context, userUUID uuid.UUID) 
 	reqCtx := ctx.Request.Context()
 	if userID, ok := middleware.GetUserID(ctx); ok && userID > 0 {
 		role, _ := middleware.GetUserRole(ctx)
-		customer := orderservice.NewOrderCustomer(userID, userUUID, "", "", role, 1)
+		email := ctx.GetString("user_email")
+		customer := orderservice.NewOrderCustomer(userID, userUUID, "", email, role, 1)
 		reqCtx = orderservice.WithOrderCustomer(reqCtx, customer)
 	}
 	return reqCtx

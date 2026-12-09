@@ -17,6 +17,7 @@ CREATE TABLE IF NOT EXISTS catalog_faqs (
 CREATE INDEX IF NOT EXISTS idx_catalog_faqs_active ON catalog_faqs(is_active);
 CREATE INDEX IF NOT EXISTS idx_catalog_faqs_tags ON catalog_faqs USING GIN(tags);
 
+DROP TRIGGER IF EXISTS set_faq_updated_at ON catalog_faqs;
 CREATE TRIGGER set_faq_updated_at
 BEFORE UPDATE ON catalog_faqs
 FOR EACH ROW

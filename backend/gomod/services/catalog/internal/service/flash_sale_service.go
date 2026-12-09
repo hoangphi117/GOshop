@@ -628,6 +628,8 @@ func (s *flashSaleService) validateCampaignItems(
 	}
 
 	seenKeys := make(map[string]struct{}, len(inputs))
+	productWideSeen := make(map[uuid.UUID]struct{}, len(inputs))
+	productVariantSeen := make(map[uuid.UUID]struct{}, len(inputs))
 	uniqueProdMap := make(map[uuid.UUID]struct{}, len(inputs))
 	var uniqueVarUUIDs []uuid.UUID
 	validated := make([]validatedFlashSaleItem, 0, len(inputs))
@@ -653,6 +655,17 @@ func (s *flashSaleService) validateCampaignItems(
 		key := fskeys.ItemKey(pUUID.String(), vStr)
 		if _, dup := seenKeys[key]; dup {
 			return nil, utils.NewError(utils.ErrCodeBadRequest, "Duplicate flash sale item: "+key)
+		}
+		if vUUID == nil {
+			if _, hasVariant := productVariantSeen[pUUID]; hasVariant {
+				return nil, utils.NewError(utils.ErrCodeBadRequest, "Cannot combine a product-wide item with variant-specific items for the same product")
+			}
+			productWideSeen[pUUID] = struct{}{}
+		} else {
+			if _, hasWide := productWideSeen[pUUID]; hasWide {
+				return nil, utils.NewError(utils.ErrCodeBadRequest, "Cannot combine a product-wide item with variant-specific items for the same product")
+			}
+			productVariantSeen[pUUID] = struct{}{}
 		}
 		seenKeys[key] = struct{}{}
 		uniqueProdMap[pUUID] = struct{}{}

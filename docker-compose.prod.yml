@@ -804,6 +804,7 @@ services:
       ORDER_SERVER_PORT: "8088"
       ORDER_GRPC_PORT: "50057"
       CATALOG_GRPC_ADDR: "${CATALOG_GRPC_ADDR:-catalog-service:50055}"
+      CATALOG_SERVICE_URL: "http://catalog-service:8086"
       INVENTORY_GRPC_ADDR: "${INVENTORY_GRPC_ADDR:-inventory-service:50054}"
       COUPON_GRPC_ADDR: "${COUPON_GRPC_ADDR:-coupon-service:50053}"
       CART_GRPC_ADDR: "${CART_GRPC_ADDR:-cart-service:50056}"
