@@ -43,6 +43,7 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql;
 
+DROP TRIGGER IF EXISTS set_variant_updated_at ON product_variants;
 CREATE TRIGGER set_variant_updated_at
 BEFORE UPDATE ON product_variants
 FOR EACH ROW

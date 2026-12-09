@@ -24,6 +24,9 @@ import { Route as AuthenticatedCategoriesIndexRouteImport } from './routes/_auth
 import { Route as AuthenticatedChatsIndexRouteImport } from './routes/_authenticated/chats/index'
 import { Route as AuthenticatedCouponsIndexRouteImport } from './routes/_authenticated/coupons/index'
 import { Route as AuthenticatedErrorsErrorRouteImport } from './routes/_authenticated/errors/$error'
+import { Route as AuthenticatedFlashSalesIndexRouteImport } from './routes/_authenticated/flash-sales/index'
+import { Route as AuthenticatedFlashSalesUuidRouteImport } from './routes/_authenticated/flash-sales/$uuid'
+import { Route as AuthenticatedFlashSalesNewRouteImport } from './routes/_authenticated/flash-sales/new'
 import { Route as AuthenticatedInventoryIndexRouteImport } from './routes/_authenticated/inventory/index'
 import { Route as AuthenticatedNotificationsIndexRouteImport } from './routes/_authenticated/notifications/index'
 import { Route as AuthenticatedOrdersIndexRouteImport } from './routes/_authenticated/orders/index'
@@ -115,6 +118,24 @@ const AuthenticatedErrorsErrorRoute =
     path: '/errors/$error',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedFlashSalesIndexRoute =
+  AuthenticatedFlashSalesIndexRouteImport.update({
+    id: '/flash-sales/',
+    path: '/flash-sales/',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedFlashSalesUuidRoute =
+  AuthenticatedFlashSalesUuidRouteImport.update({
+    id: '/flash-sales/$uuid',
+    path: '/flash-sales/$uuid',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedFlashSalesNewRoute =
+  AuthenticatedFlashSalesNewRouteImport.update({
+    id: '/flash-sales/new',
+    path: '/flash-sales/new',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedInventoryIndexRoute =
   AuthenticatedInventoryIndexRouteImport.update({
     id: '/inventory/',
@@ -191,6 +212,8 @@ export interface FileRoutesByFullPath {
   '/500': typeof errors500Route
   '/503': typeof errors503Route
   '/errors/$error': typeof AuthenticatedErrorsErrorRoute
+  '/flash-sales/$uuid': typeof AuthenticatedFlashSalesUuidRoute
+  '/flash-sales/new': typeof AuthenticatedFlashSalesNewRoute
   '/orders/$uuid': typeof AuthenticatedOrdersUuidRoute
   '/products/$uuid': typeof AuthenticatedProductsUuidRoute
   '/settings/appearance': typeof AuthenticatedSettingsAppearanceRoute
@@ -198,6 +221,7 @@ export interface FileRoutesByFullPath {
   '/categories/': typeof AuthenticatedCategoriesIndexRoute
   '/chats/': typeof AuthenticatedChatsIndexRoute
   '/coupons/': typeof AuthenticatedCouponsIndexRoute
+  '/flash-sales/': typeof AuthenticatedFlashSalesIndexRoute
   '/inventory/': typeof AuthenticatedInventoryIndexRoute
   '/notifications/': typeof AuthenticatedNotificationsIndexRoute
   '/orders/': typeof AuthenticatedOrdersIndexRoute
@@ -217,6 +241,8 @@ export interface FileRoutesByTo {
   '/503': typeof errors503Route
   '/': typeof AuthenticatedIndexRoute
   '/errors/$error': typeof AuthenticatedErrorsErrorRoute
+  '/flash-sales/$uuid': typeof AuthenticatedFlashSalesUuidRoute
+  '/flash-sales/new': typeof AuthenticatedFlashSalesNewRoute
   '/orders/$uuid': typeof AuthenticatedOrdersUuidRoute
   '/products/$uuid': typeof AuthenticatedProductsUuidRoute
   '/settings/appearance': typeof AuthenticatedSettingsAppearanceRoute
@@ -224,6 +250,7 @@ export interface FileRoutesByTo {
   '/categories': typeof AuthenticatedCategoriesIndexRoute
   '/chats': typeof AuthenticatedChatsIndexRoute
   '/coupons': typeof AuthenticatedCouponsIndexRoute
+  '/flash-sales': typeof AuthenticatedFlashSalesIndexRoute
   '/inventory': typeof AuthenticatedInventoryIndexRoute
   '/notifications': typeof AuthenticatedNotificationsIndexRoute
   '/orders': typeof AuthenticatedOrdersIndexRoute
@@ -246,6 +273,8 @@ export interface FileRoutesById {
   '/(errors)/503': typeof errors503Route
   '/_authenticated/': typeof AuthenticatedIndexRoute
   '/_authenticated/errors/$error': typeof AuthenticatedErrorsErrorRoute
+  '/_authenticated/flash-sales/$uuid': typeof AuthenticatedFlashSalesUuidRoute
+  '/_authenticated/flash-sales/new': typeof AuthenticatedFlashSalesNewRoute
   '/_authenticated/orders/$uuid': typeof AuthenticatedOrdersUuidRoute
   '/_authenticated/products/$uuid': typeof AuthenticatedProductsUuidRoute
   '/_authenticated/settings/appearance': typeof AuthenticatedSettingsAppearanceRoute
@@ -253,6 +282,7 @@ export interface FileRoutesById {
   '/_authenticated/categories/': typeof AuthenticatedCategoriesIndexRoute
   '/_authenticated/chats/': typeof AuthenticatedChatsIndexRoute
   '/_authenticated/coupons/': typeof AuthenticatedCouponsIndexRoute
+  '/_authenticated/flash-sales/': typeof AuthenticatedFlashSalesIndexRoute
   '/_authenticated/inventory/': typeof AuthenticatedInventoryIndexRoute
   '/_authenticated/notifications/': typeof AuthenticatedNotificationsIndexRoute
   '/_authenticated/orders/': typeof AuthenticatedOrdersIndexRoute
@@ -275,6 +305,8 @@ export interface FileRouteTypes {
     | '/500'
     | '/503'
     | '/errors/$error'
+    | '/flash-sales/$uuid'
+    | '/flash-sales/new'
     | '/orders/$uuid'
     | '/products/$uuid'
     | '/settings/appearance'
@@ -282,6 +314,7 @@ export interface FileRouteTypes {
     | '/categories/'
     | '/chats/'
     | '/coupons/'
+    | '/flash-sales/'
     | '/inventory/'
     | '/notifications/'
     | '/orders/'
@@ -301,6 +334,8 @@ export interface FileRouteTypes {
     | '/503'
     | '/'
     | '/errors/$error'
+    | '/flash-sales/$uuid'
+    | '/flash-sales/new'
     | '/orders/$uuid'
     | '/products/$uuid'
     | '/settings/appearance'
@@ -308,6 +343,7 @@ export interface FileRouteTypes {
     | '/categories'
     | '/chats'
     | '/coupons'
+    | '/flash-sales'
     | '/inventory'
     | '/notifications'
     | '/orders'
@@ -329,6 +365,8 @@ export interface FileRouteTypes {
     | '/(errors)/503'
     | '/_authenticated/'
     | '/_authenticated/errors/$error'
+    | '/_authenticated/flash-sales/$uuid'
+    | '/_authenticated/flash-sales/new'
     | '/_authenticated/orders/$uuid'
     | '/_authenticated/products/$uuid'
     | '/_authenticated/settings/appearance'
@@ -336,6 +374,7 @@ export interface FileRouteTypes {
     | '/_authenticated/categories/'
     | '/_authenticated/chats/'
     | '/_authenticated/coupons/'
+    | '/_authenticated/flash-sales/'
     | '/_authenticated/inventory/'
     | '/_authenticated/notifications/'
     | '/_authenticated/orders/'
@@ -464,6 +503,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedErrorsErrorRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/flash-sales/': {
+      id: '/_authenticated/flash-sales/'
+      path: '/flash-sales'
+      fullPath: '/flash-sales/'
+      preLoaderRoute: typeof AuthenticatedFlashSalesIndexRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/flash-sales/$uuid': {
+      id: '/_authenticated/flash-sales/$uuid'
+      path: '/flash-sales/$uuid'
+      fullPath: '/flash-sales/$uuid'
+      preLoaderRoute: typeof AuthenticatedFlashSalesUuidRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/flash-sales/new': {
+      id: '/_authenticated/flash-sales/new'
+      path: '/flash-sales/new'
+      fullPath: '/flash-sales/new'
+      preLoaderRoute: typeof AuthenticatedFlashSalesNewRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/inventory/': {
       id: '/_authenticated/inventory/'
       path: '/inventory'
@@ -564,12 +624,15 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedSettingsRouteRoute: typeof AuthenticatedSettingsRouteRouteWithChildren
   AuthenticatedIndexRoute: typeof AuthenticatedIndexRoute
   AuthenticatedErrorsErrorRoute: typeof AuthenticatedErrorsErrorRoute
+  AuthenticatedFlashSalesUuidRoute: typeof AuthenticatedFlashSalesUuidRoute
+  AuthenticatedFlashSalesNewRoute: typeof AuthenticatedFlashSalesNewRoute
   AuthenticatedOrdersUuidRoute: typeof AuthenticatedOrdersUuidRoute
   AuthenticatedProductsUuidRoute: typeof AuthenticatedProductsUuidRoute
   AuthenticatedBannersIndexRoute: typeof AuthenticatedBannersIndexRoute
   AuthenticatedCategoriesIndexRoute: typeof AuthenticatedCategoriesIndexRoute
   AuthenticatedChatsIndexRoute: typeof AuthenticatedChatsIndexRoute
   AuthenticatedCouponsIndexRoute: typeof AuthenticatedCouponsIndexRoute
+  AuthenticatedFlashSalesIndexRoute: typeof AuthenticatedFlashSalesIndexRoute
   AuthenticatedInventoryIndexRoute: typeof AuthenticatedInventoryIndexRoute
   AuthenticatedNotificationsIndexRoute: typeof AuthenticatedNotificationsIndexRoute
   AuthenticatedOrdersIndexRoute: typeof AuthenticatedOrdersIndexRoute
@@ -583,12 +646,15 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedSettingsRouteRoute: AuthenticatedSettingsRouteRouteWithChildren,
   AuthenticatedIndexRoute: AuthenticatedIndexRoute,
   AuthenticatedErrorsErrorRoute: AuthenticatedErrorsErrorRoute,
+  AuthenticatedFlashSalesUuidRoute: AuthenticatedFlashSalesUuidRoute,
+  AuthenticatedFlashSalesNewRoute: AuthenticatedFlashSalesNewRoute,
   AuthenticatedOrdersUuidRoute: AuthenticatedOrdersUuidRoute,
   AuthenticatedProductsUuidRoute: AuthenticatedProductsUuidRoute,
   AuthenticatedBannersIndexRoute: AuthenticatedBannersIndexRoute,
   AuthenticatedCategoriesIndexRoute: AuthenticatedCategoriesIndexRoute,
   AuthenticatedChatsIndexRoute: AuthenticatedChatsIndexRoute,
   AuthenticatedCouponsIndexRoute: AuthenticatedCouponsIndexRoute,
+  AuthenticatedFlashSalesIndexRoute: AuthenticatedFlashSalesIndexRoute,
   AuthenticatedInventoryIndexRoute: AuthenticatedInventoryIndexRoute,
   AuthenticatedNotificationsIndexRoute: AuthenticatedNotificationsIndexRoute,
   AuthenticatedOrdersIndexRoute: AuthenticatedOrdersIndexRoute,

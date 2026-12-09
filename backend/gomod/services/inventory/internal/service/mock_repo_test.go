@@ -64,19 +64,27 @@ func (f *fakeBroker) PublishTopic(_ context.Context, routingKey string, message 
 type mockInventoryRepo struct {
 	getStockByUUIDFn               func(ctx context.Context, uuid uuid.UUID) (sqlc.InventoryStock, error)
 	getStockByUUIDsFn              func(ctx context.Context, uuids []uuid.UUID) ([]sqlc.InventoryStock, error)
+	getStockByVariantUUIDFn        func(ctx context.Context, productUUID, variantUUID uuid.UUID) (sqlc.InventoryStock, error)
+	getStockByVariantUUIDsFn       func(ctx context.Context, variantUUIDs []uuid.UUID) ([]sqlc.InventoryStock, error)
 	getStockByProductIDFn          func(ctx context.Context, id int32) (sqlc.InventoryStock, error)
 	getStockByProductIDsFn         func(ctx context.Context, ids []int32) ([]sqlc.InventoryStock, error)
 	upsertStockMetadataFn          func(ctx context.Context, tx pgx.Tx, params sqlc.UpsertStockMetadataParams) (sqlc.InventoryStock, error)
+	upsertVariantStockMetadataFn   func(ctx context.Context, tx pgx.Tx, params sqlc.UpsertVariantStockMetadataParams) (sqlc.InventoryStock, error)
 	deductStockByUUIDFn            func(ctx context.Context, tx pgx.Tx, productUUID uuid.UUID, quantity int32) (sqlc.InventoryStock, error)
+	deductVariantStockByUUIDFn     func(ctx context.Context, tx pgx.Tx, productUUID, variantUUID uuid.UUID, quantity int32) (sqlc.InventoryStock, error)
 	deductStockByIDFn              func(ctx context.Context, tx pgx.Tx, productID int32, quantity int32) (sqlc.InventoryStock, error)
 	restoreStockByUUIDFn           func(ctx context.Context, tx pgx.Tx, productUUID uuid.UUID, quantity int32) (sqlc.InventoryStock, error)
+	restoreVariantStockByUUIDFn    func(ctx context.Context, tx pgx.Tx, productUUID, variantUUID uuid.UUID, quantity int32) (sqlc.InventoryStock, error)
 	restoreStockByIDFn             func(ctx context.Context, tx pgx.Tx, productID int32, quantity int32) (sqlc.InventoryStock, error)
 	adjustStockByUUIDFn            func(ctx context.Context, tx pgx.Tx, productUUID uuid.UUID, quantityChange int32) (sqlc.InventoryStock, error)
+	adjustVariantStockByUUIDFn     func(ctx context.Context, tx pgx.Tx, productUUID, variantUUID uuid.UUID, quantityChange int32) (sqlc.InventoryStock, error)
 	setStockQuantityFn             func(ctx context.Context, tx pgx.Tx, productUUID uuid.UUID, quantity int32) (sqlc.InventoryStock, error)
+	setVariantStockQuantityFn      func(ctx context.Context, tx pgx.Tx, productUUID, variantUUID uuid.UUID, quantity int32) (sqlc.InventoryStock, error)
 	createStockMovementFn          func(ctx context.Context, tx pgx.Tx, params sqlc.CreateStockMovementParams) (sqlc.StockMovement, error)
 	getMovementByRefAndUUIDFn      func(ctx context.Context, refType, refID string, productUUID uuid.UUID) (sqlc.StockMovement, error)
+	getMovementByRefAndVariantFn   func(ctx context.Context, refType, refID string, variantUUID uuid.UUID) (sqlc.StockMovement, error)
 	getMovementByRefAndProductIDFn func(ctx context.Context, refType, refID string, productID int32) (sqlc.StockMovement, error)
-	listStockMovementsFn           func(ctx context.Context, params sqlc.ListStockMovementsParams) ([]sqlc.StockMovement, error)
+	listStockMovementsFn           func(ctx context.Context, params sqlc.ListStockMovementsParams) ([]sqlc.ListStockMovementsRow, error)
 	countStockMovementsFn          func(ctx context.Context, params sqlc.CountStockMovementsParams) (int64, error)
 	listLowStockProductsFn         func(ctx context.Context, threshold, limit int32) ([]sqlc.ListLowStockProductsRow, error)
 	countLowStockProductsFn        func(ctx context.Context, threshold int32) (int64, error)
@@ -92,6 +100,20 @@ func (m *mockInventoryRepo) GetStockByUUID(ctx context.Context, u uuid.UUID) (sq
 func (m *mockInventoryRepo) GetStockByUUIDs(ctx context.Context, uuids []uuid.UUID) ([]sqlc.InventoryStock, error) {
 	if m.getStockByUUIDsFn != nil {
 		return m.getStockByUUIDsFn(ctx, uuids)
+	}
+	return nil, nil
+}
+
+func (m *mockInventoryRepo) GetStockByVariantUUID(ctx context.Context, productUUID, variantUUID uuid.UUID) (sqlc.InventoryStock, error) {
+	if m.getStockByVariantUUIDFn != nil {
+		return m.getStockByVariantUUIDFn(ctx, productUUID, variantUUID)
+	}
+	return sqlc.InventoryStock{}, pgx.ErrNoRows
+}
+
+func (m *mockInventoryRepo) GetStockByVariantUUIDs(ctx context.Context, variantUUIDs []uuid.UUID) ([]sqlc.InventoryStock, error) {
+	if m.getStockByVariantUUIDsFn != nil {
+		return m.getStockByVariantUUIDsFn(ctx, variantUUIDs)
 	}
 	return nil, nil
 }
@@ -117,9 +139,28 @@ func (m *mockInventoryRepo) UpsertStockMetadata(ctx context.Context, tx pgx.Tx, 
 	return sqlc.InventoryStock{}, nil
 }
 
+func (m *mockInventoryRepo) UpsertVariantStockMetadata(ctx context.Context, tx pgx.Tx, params sqlc.UpsertVariantStockMetadataParams) (sqlc.InventoryStock, error) {
+	if m.upsertVariantStockMetadataFn != nil {
+		return m.upsertVariantStockMetadataFn(ctx, tx, params)
+	}
+	return sqlc.InventoryStock{
+		ProductID:   params.ProductID,
+		ProductUuid: params.ProductUuid,
+		VariantUuid: params.VariantUuid,
+		Quantity:    params.Quantity,
+	}, nil
+}
+
 func (m *mockInventoryRepo) DeductStockByUUID(ctx context.Context, tx pgx.Tx, productUUID uuid.UUID, quantity int32) (sqlc.InventoryStock, error) {
 	if m.deductStockByUUIDFn != nil {
 		return m.deductStockByUUIDFn(ctx, tx, productUUID, quantity)
+	}
+	return sqlc.InventoryStock{}, nil
+}
+
+func (m *mockInventoryRepo) DeductVariantStockByUUID(ctx context.Context, tx pgx.Tx, productUUID, variantUUID uuid.UUID, quantity int32) (sqlc.InventoryStock, error) {
+	if m.deductVariantStockByUUIDFn != nil {
+		return m.deductVariantStockByUUIDFn(ctx, tx, productUUID, variantUUID, quantity)
 	}
 	return sqlc.InventoryStock{}, nil
 }
@@ -138,6 +179,13 @@ func (m *mockInventoryRepo) RestoreStockByUUID(ctx context.Context, tx pgx.Tx, p
 	return sqlc.InventoryStock{}, nil
 }
 
+func (m *mockInventoryRepo) RestoreVariantStockByUUID(ctx context.Context, tx pgx.Tx, productUUID, variantUUID uuid.UUID, quantity int32) (sqlc.InventoryStock, error) {
+	if m.restoreVariantStockByUUIDFn != nil {
+		return m.restoreVariantStockByUUIDFn(ctx, tx, productUUID, variantUUID, quantity)
+	}
+	return sqlc.InventoryStock{}, nil
+}
+
 func (m *mockInventoryRepo) RestoreStockByID(ctx context.Context, tx pgx.Tx, productID int32, quantity int32) (sqlc.InventoryStock, error) {
 	if m.restoreStockByIDFn != nil {
 		return m.restoreStockByIDFn(ctx, tx, productID, quantity)
@@ -152,9 +200,23 @@ func (m *mockInventoryRepo) AdjustStockByUUID(ctx context.Context, tx pgx.Tx, pr
 	return sqlc.InventoryStock{}, nil
 }
 
+func (m *mockInventoryRepo) AdjustVariantStockByUUID(ctx context.Context, tx pgx.Tx, productUUID, variantUUID uuid.UUID, quantityChange int32) (sqlc.InventoryStock, error) {
+	if m.adjustVariantStockByUUIDFn != nil {
+		return m.adjustVariantStockByUUIDFn(ctx, tx, productUUID, variantUUID, quantityChange)
+	}
+	return sqlc.InventoryStock{}, nil
+}
+
 func (m *mockInventoryRepo) SetStockQuantity(ctx context.Context, tx pgx.Tx, productUUID uuid.UUID, quantity int32) (sqlc.InventoryStock, error) {
 	if m.setStockQuantityFn != nil {
 		return m.setStockQuantityFn(ctx, tx, productUUID, quantity)
+	}
+	return sqlc.InventoryStock{}, nil
+}
+
+func (m *mockInventoryRepo) SetVariantStockQuantity(ctx context.Context, tx pgx.Tx, productUUID, variantUUID uuid.UUID, quantity int32) (sqlc.InventoryStock, error) {
+	if m.setVariantStockQuantityFn != nil {
+		return m.setVariantStockQuantityFn(ctx, tx, productUUID, variantUUID, quantity)
 	}
 	return sqlc.InventoryStock{}, nil
 }
@@ -184,6 +246,13 @@ func (m *mockInventoryRepo) GetMovementByRefAndProductUUID(ctx context.Context, 
 	return sqlc.StockMovement{}, pgx.ErrNoRows
 }
 
+func (m *mockInventoryRepo) GetMovementByRefAndVariantUUID(ctx context.Context, refType, refID string, variantUUID uuid.UUID) (sqlc.StockMovement, error) {
+	if m.getMovementByRefAndVariantFn != nil {
+		return m.getMovementByRefAndVariantFn(ctx, refType, refID, variantUUID)
+	}
+	return sqlc.StockMovement{}, pgx.ErrNoRows
+}
+
 func (m *mockInventoryRepo) GetMovementByRefAndProductID(ctx context.Context, refType, refID string, productID int32) (sqlc.StockMovement, error) {
 	if m.getMovementByRefAndProductIDFn != nil {
 		return m.getMovementByRefAndProductIDFn(ctx, refType, refID, productID)
@@ -191,7 +260,7 @@ func (m *mockInventoryRepo) GetMovementByRefAndProductID(ctx context.Context, re
 	return sqlc.StockMovement{}, pgx.ErrNoRows
 }
 
-func (m *mockInventoryRepo) ListStockMovements(ctx context.Context, params sqlc.ListStockMovementsParams) ([]sqlc.StockMovement, error) {
+func (m *mockInventoryRepo) ListStockMovements(ctx context.Context, params sqlc.ListStockMovementsParams) ([]sqlc.ListStockMovementsRow, error) {
 	if m.listStockMovementsFn != nil {
 		return m.listStockMovementsFn(ctx, params)
 	}

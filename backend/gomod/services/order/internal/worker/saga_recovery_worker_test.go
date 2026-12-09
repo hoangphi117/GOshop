@@ -53,6 +53,10 @@ func (m *mockSagaOrchestrator) WithShippingValidator(v orderservice.OrderShippin
 	return m
 }
 
+func (m *mockSagaOrchestrator) WithFlashSalePort(p orderservice.OrderFlashSalePort) orderservice.OrderSagaOrchestrator {
+	return m
+}
+
 var _ orderservice.OrderSagaOrchestrator = (*mockSagaOrchestrator)(nil)
 
 func TestSagaRecoveryWorker_NilDependencies(t *testing.T) {

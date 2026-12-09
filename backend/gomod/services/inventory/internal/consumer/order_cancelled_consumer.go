@@ -27,9 +27,10 @@ func (c *OrderCancelledConsumer) Apply(ctx context.Context, body []byte) error {
 		OrderNumber string `json:"order_number"`
 		Reason      string `json:"reason"`
 		Items       []struct {
-			ProductID   int32  `json:"product_id"`
-			ProductUUID string `json:"product_uuid"`
-			Quantity    int32  `json:"quantity"`
+			ProductID   int32   `json:"product_id"`
+			ProductUUID string  `json:"product_uuid"`
+			VariantUUID *string `json:"variant_uuid,omitempty"`
+			Quantity    int32   `json:"quantity"`
 		} `json:"items"`
 	}
 	if err := json.Unmarshal(body, &event); err != nil {
@@ -55,6 +56,7 @@ func (c *OrderCancelledConsumer) Apply(ctx context.Context, body []byte) error {
 		items = append(items, inventorydto.RestoreItem{
 			ProductID:   item.ProductID,
 			ProductUUID: item.ProductUUID,
+			VariantUUID: item.VariantUUID,
 			Quantity:    item.Quantity,
 		})
 	}

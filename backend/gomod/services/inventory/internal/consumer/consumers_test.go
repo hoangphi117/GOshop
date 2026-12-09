@@ -42,6 +42,9 @@ func (f *fakeInventoryService) RestoreStockWithRef(ctx context.Context, items []
 func (f *fakeInventoryService) GetStock(context.Context, []string, []int32) ([]inventorydto.ItemStockDTO, error) {
 	return nil, nil
 }
+func (f *fakeInventoryService) GetVariantStock(context.Context, []string) ([]inventorydto.ItemStockDTO, error) {
+	return nil, nil
+}
 func (f *fakeInventoryService) AdjustStock(context.Context, *uuid.UUID, *string, inventorydto.AdjustStockInput) (*inventorydto.StockMovementDTO, error) {
 	return nil, nil
 }

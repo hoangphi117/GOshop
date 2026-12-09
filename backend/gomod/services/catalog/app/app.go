@@ -41,12 +41,13 @@ import (
 )
 
 type App struct {
-	cfg             *config.Config
-	server          *http.Server
-	grpcServer      *grpc.Server
-	grpcListener    net.Listener
-	catalogService  catalogservice.CatalogService
-	inventoryClient inventorycontract.InventoryClient
+	cfg              *config.Config
+	server           *http.Server
+	grpcServer       *grpc.Server
+	grpcListener     net.Listener
+	catalogService   catalogservice.CatalogService
+	flashSaleService catalogservice.FlashSaleService
+	inventoryClient  inventorycontract.InventoryClient
 }
 
 func New(cfg *config.Config) (*App, error) {
@@ -119,19 +120,33 @@ func New(cfg *config.Config) (*App, error) {
 	svc := catalogservice.NewCatalogService(catalogRepo, dbPool, cacheRedisService, searchClient, inventoryClient)
 	h := cataloghandler.NewCatalogHandler(svc)
 
-	catalogroutes.RegisterRoutes(r, h)
+	catalogQuerier := catalogsqlc.New(dbPool)
+	flashSaleSvc := catalogservice.NewFlashSaleService(catalogQuerier, dbPool, inventoryClient, redisClient)
+	flashSaleHandler := cataloghandler.NewFlashSaleHandler(flashSaleSvc)
 
-	// Consume review rating updates from the Review service (reviews live in a separate DB).
-	ratingQuerier := catalogsqlc.New(dbPool)
-	ratingConsumer := ratingconsumer.NewRatingConsumer(ratingQuerier, cacheRedisService)
+	catalogroutes.RegisterRoutes(r, h, flashSaleHandler)
+
+	// Consume review rating updates and order.created / order.cancelled events for flash-sale sold_count ledger.
+	ratingConsumer := ratingconsumer.NewRatingConsumer(catalogQuerier, cacheRedisService)
+	flashSaleOrderConsumer := ratingconsumer.NewFlashSaleOrderConsumer(flashSaleSvc)
 	if rmq, err := kafka.NewKafkaBroker(utils.GetEnv("KAFKA_BROKERS", ""), utils.NewLoggerWithPath("catalog", "catalog_kafka.log", "info")); err == nil {
 		go func() {
 			if err := rmq.Consume(context.Background(), events.QueueReviewRatingUpdated, ratingConsumer.HandleEvent); err != nil {
 				logger.Log.Error().Err(err).Msg("Catalog review-rating consumer stopped")
 			}
 		}()
+		go func() {
+			if err := rmq.SubscribeTopic(
+				context.Background(),
+				events.QueueCatalogOrderEvents,
+				[]string{events.RoutingKeyOrderCreated, events.RoutingKeyOrderCancelled},
+				flashSaleOrderConsumer.HandleOrderEvent,
+			); err != nil {
+				logger.Log.Error().Err(err).Msg("Catalog flash-sale order consumer stopped")
+			}
+		}()
 	} else {
-		logger.Log.Warn().Err(err).Msg("Kafka unavailable, review rating updates disabled")
+		logger.Log.Warn().Err(err).Msg("Kafka unavailable, catalog event consumers disabled")
 	}
 
 	port := utils.GetEnv("CATALOG_SERVER_PORT", "8086")
@@ -151,17 +166,21 @@ func New(cfg *config.Config) (*App, error) {
 	catalogv1.RegisterCatalogServiceServer(grpcServer, cataloggrpc.NewCatalogGRPCServer(svc))
 
 	return &App{
-		cfg:             cfg,
-		server:          server,
-		grpcServer:      grpcServer,
-		grpcListener:    grpcLis,
-		catalogService:  svc,
-		inventoryClient: inventoryClient,
+		cfg:              cfg,
+		server:           server,
+		grpcServer:       grpcServer,
+		grpcListener:     grpcLis,
+		catalogService:   svc,
+		flashSaleService: flashSaleSvc,
+		inventoryClient:  inventoryClient,
 	}, nil
 }
 
 func (a *App) Run(ctx context.Context) error {
 	a.catalogService.StartOutboxWorker(ctx)
+	if a.flashSaleService != nil {
+		a.flashSaleService.StartTicker(ctx)
+	}
 
 	errChan := make(chan error, 2)
 

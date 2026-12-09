@@ -14,12 +14,14 @@ import (
 type StockItem struct {
 	ProductID   int32
 	ProductUUID string
+	VariantUUID string
 	Quantity    int32
 }
 
 type StockItemInfo struct {
 	ProductID         int32
 	ProductUUID       string
+	VariantUUID       string
 	Quantity          int32
 	ReservedQuantity  int32
 	AvailableQuantity int32
@@ -45,6 +47,7 @@ type ReleaseStockInput struct {
 
 type AdjustStockInput struct {
 	ProductUUID    string
+	VariantUUID    string
 	ProductID      int32
 	QuantityChange int32
 	ChangeType     string
@@ -71,6 +74,7 @@ type InventoryClient interface {
 	ReserveStock(ctx context.Context, input ReserveStockInput) ([]StockItemInfo, error)
 	ReleaseStock(ctx context.Context, input ReleaseStockInput) error
 	GetStock(ctx context.Context, productUUIDs []string, productIDs []int32) ([]StockItemInfo, error)
+	GetVariantStock(ctx context.Context, variantUUIDs []string) ([]StockItemInfo, error)
 	AdjustStock(ctx context.Context, input AdjustStockInput) (*AdjustStockResult, error)
 	// ListLowStockProducts serves analytics low-stock alerts: products whose
 	// available stock (quantity - reserved) is at or below threshold.
@@ -115,6 +119,7 @@ func (c *GRPCInventoryClient) ReserveStock(ctx context.Context, input ReserveSto
 		protoItems[i] = &inventoryv1.StockItem{
 			ProductId:   it.ProductID,
 			ProductUuid: it.ProductUUID,
+			VariantUuid: it.VariantUUID,
 			Quantity:    it.Quantity,
 		}
 	}
@@ -149,6 +154,7 @@ func (c *GRPCInventoryClient) ReserveStock(ctx context.Context, input ReserveSto
 		results[i] = StockItemInfo{
 			ProductID:         it.ProductId,
 			ProductUUID:       it.ProductUuid,
+			VariantUUID:       it.VariantUuid,
 			Quantity:          it.Quantity,
 			ReservedQuantity:  it.ReservedQuantity,
 			AvailableQuantity: it.AvailableQuantity,
@@ -164,6 +170,7 @@ func (c *GRPCInventoryClient) ReleaseStock(ctx context.Context, input ReleaseSto
 		protoItems[i] = &inventoryv1.StockItem{
 			ProductId:   it.ProductID,
 			ProductUuid: it.ProductUUID,
+			VariantUuid: it.VariantUUID,
 			Quantity:    it.Quantity,
 		}
 	}
@@ -209,6 +216,32 @@ func (c *GRPCInventoryClient) GetStock(ctx context.Context, productUUIDs []strin
 		results[i] = StockItemInfo{
 			ProductID:         it.ProductId,
 			ProductUUID:       it.ProductUuid,
+			VariantUUID:       it.VariantUuid,
+			Quantity:          it.Quantity,
+			ReservedQuantity:  it.ReservedQuantity,
+			AvailableQuantity: it.AvailableQuantity,
+		}
+	}
+	return results, nil
+}
+
+func (c *GRPCInventoryClient) GetVariantStock(ctx context.Context, variantUUIDs []string) ([]StockItemInfo, error) {
+	if len(variantUUIDs) == 0 {
+		return nil, nil
+	}
+	resp, err := c.client.GetStock(ctx, &inventoryv1.GetStockRequest{
+		VariantUuids: variantUUIDs,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("grpc GetVariantStock failed: %w", err)
+	}
+
+	results := make([]StockItemInfo, len(resp.Items))
+	for i, it := range resp.Items {
+		results[i] = StockItemInfo{
+			ProductID:         it.ProductId,
+			ProductUUID:       it.ProductUuid,
+			VariantUUID:       it.VariantUuid,
 			Quantity:          it.Quantity,
 			ReservedQuantity:  it.ReservedQuantity,
 			AvailableQuantity: it.AvailableQuantity,
@@ -241,6 +274,7 @@ func (c *GRPCInventoryClient) AdjustStock(ctx context.Context, input AdjustStock
 
 	resp, err := c.client.AdjustStock(ctx, &inventoryv1.AdjustStockRequest{
 		ProductUuid:    input.ProductUUID,
+		VariantUuid:    input.VariantUUID,
 		ProductId:      input.ProductID,
 		QuantityChange: input.QuantityChange,
 		ChangeType:     input.ChangeType,
@@ -260,6 +294,7 @@ func (c *GRPCInventoryClient) AdjustStock(ctx context.Context, input AdjustStock
 		stockInfo = &StockItemInfo{
 			ProductID:         resp.StockInfo.ProductId,
 			ProductUUID:       resp.StockInfo.ProductUuid,
+			VariantUUID:       resp.StockInfo.VariantUuid,
 			Quantity:          resp.StockInfo.Quantity,
 			ReservedQuantity:  resp.StockInfo.ReservedQuantity,
 			AvailableQuantity: resp.StockInfo.AvailableQuantity,

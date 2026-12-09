@@ -1,6 +1,7 @@
 export interface StockMovement {
   movement_uuid: string
   product_uuid: string
+  variant_uuid?: string
   change_type: string
   quantity_change: number
   stock_before: number
@@ -25,6 +26,7 @@ export interface StockMovementQueryParams {
 
 export interface AdjustStockPayload {
   product_uuid: string
+  variant_uuid?: string
   quantity_change: number
   change_type: 'RESTOCK' | 'MANUAL_ADJUSTMENT' | 'DAMAGED_DISCARD' | 'INITIAL_STOCK'
   note?: string

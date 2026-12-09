@@ -7,6 +7,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url))
 
 // Candidates for openapi / swagger spec file
 const specCandidates = [
+  path.resolve(__dirname, '../../../../backend/gomod/shared/docs/openapi.json'),
   path.resolve(__dirname, '../../../../backend/docs/openapi.json'),
   path.resolve(__dirname, '../../../../backend/docs/swagger.json'),
 ]
@@ -14,7 +15,7 @@ const specCandidates = [
 const specPath = specCandidates.find((candidate) => existsSync(candidate))
 
 if (!specPath) {
-  console.error('❌ Could not locate backend/docs/openapi.json or swagger.json')
+  console.error('❌ Could not locate backend/gomod/shared/docs/openapi.json or backend/docs/openapi.json')
   process.exit(1)
 }
 
@@ -28,7 +29,7 @@ const outputPath = path.resolve(outputDir, 'schema.d.ts')
 console.log(`🔄 Generating TypeScript types from ${specPath} ...`)
 
 try {
-  execSync(`npx openapi-typescript "${specPath}" -o "${outputPath}"`, {
+  execSync(`pnpm exec openapi-typescript "${specPath}" -o "${outputPath}"`, {
     stdio: 'inherit',
     cwd: path.resolve(__dirname, '..'),
   })

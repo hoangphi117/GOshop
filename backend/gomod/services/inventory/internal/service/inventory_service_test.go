@@ -8,6 +8,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -369,9 +370,9 @@ func TestListStockMovements_PaginationAndDateFilters(t *testing.T) {
 		countStockMovementsFn: func(context.Context, sqlc.CountStockMovementsParams) (int64, error) {
 			return 25, nil
 		},
-		listStockMovementsFn: func(_ context.Context, params sqlc.ListStockMovementsParams) ([]sqlc.StockMovement, error) {
+		listStockMovementsFn: func(_ context.Context, params sqlc.ListStockMovementsParams) ([]sqlc.ListStockMovementsRow, error) {
 			gotParams = params
-			return []sqlc.StockMovement{
+			return []sqlc.ListStockMovementsRow{
 				{MovementID: 1, MovementUuid: uuid.New(), ProductUuid: p1, ChangeType: "RESTOCK", CreatedAt: time.Now()},
 			}, nil
 		},
@@ -554,5 +555,97 @@ func TestRestoreStockWithRef_LegacyOrderNumberFallbackAndNoDuplicateTombstones(t
 		svc = service.NewInventoryService(repo, &fakeTxBeginner{tx: &fakeTx{}})
 		require.NoError(t, svc.RestoreStockWithRef(context.Background(), []dto.RestoreItem{{ProductUUID: p1.String(), Quantity: 2}}, orderUUID, "order_cancel", nil, nil, nil))
 		assert.Equal(t, 1, createCalls)
+	})
+}
+
+func TestVariantLevelStock_DeductRestoreAndFallback(t *testing.T) {
+	p1 := uuid.New()
+	vWithRow := uuid.New()
+	vLegacy := uuid.New()
+
+	t.Run("deducts variant row when variant stock exists and falls back to base row when absent", func(t *testing.T) {
+		variantDeductCalled := false
+		baseDeductCalled := false
+		var recordedVariants []bool
+
+		repo := &mockInventoryRepo{
+			getStockByVariantUUIDFn: func(_ context.Context, prodUUID, varUUID uuid.UUID) (sqlc.InventoryStock, error) {
+				if prodUUID == p1 && varUUID == vWithRow {
+					return sqlc.InventoryStock{ProductUuid: p1, VariantUuid: pgtype.UUID{Bytes: vWithRow, Valid: true}, Quantity: 10}, nil
+				}
+				return sqlc.InventoryStock{}, pgx.ErrNoRows
+			},
+			deductVariantStockByUUIDFn: func(_ context.Context, _ pgx.Tx, prodUUID, varUUID uuid.UUID, qty int32) (sqlc.InventoryStock, error) {
+				variantDeductCalled = true
+				assert.Equal(t, p1, prodUUID)
+				assert.Equal(t, vWithRow, varUUID)
+				assert.Equal(t, int32(2), qty)
+				return sqlc.InventoryStock{ProductUuid: p1, VariantUuid: pgtype.UUID{Bytes: vWithRow, Valid: true}, Quantity: 8}, nil
+			},
+			deductStockByUUIDFn: func(_ context.Context, _ pgx.Tx, prodUUID uuid.UUID, qty int32) (sqlc.InventoryStock, error) {
+				baseDeductCalled = true
+				assert.Equal(t, p1, prodUUID)
+				assert.Equal(t, int32(3), qty)
+				return sqlc.InventoryStock{ProductUuid: p1, Quantity: 17}, nil
+			},
+			createStockMovementFn: func(_ context.Context, _ pgx.Tx, params sqlc.CreateStockMovementParams) (sqlc.StockMovement, error) {
+				recordedVariants = append(recordedVariants, params.VariantUuid.Valid)
+				return sqlc.StockMovement{MovementID: 1, ProductUuid: params.ProductUuid, VariantUuid: params.VariantUuid}, nil
+			},
+		}
+
+		tx := &fakeTx{}
+		svc := service.NewInventoryService(repo, &fakeTxBeginner{tx: tx})
+		res, err := svc.LockAndDeductStockWithRef(context.Background(), []dto.DeductItem{
+			{ProductUUID: p1.String(), VariantUUID: ptrStr(vWithRow.String()), Quantity: 2},
+			{ProductUUID: p1.String(), VariantUUID: ptrStr(vLegacy.String()), Quantity: 3},
+		}, "ORD-VAR-1", "order", nil, nil, nil)
+
+		require.NoError(t, err)
+		assert.True(t, tx.committed)
+		assert.True(t, variantDeductCalled)
+		assert.True(t, baseDeductCalled)
+		assert.Len(t, res, 2)
+		assert.Contains(t, recordedVariants, true)
+		assert.Contains(t, recordedVariants, false)
+	})
+
+	t.Run("adjusts variant stock by creating variant row and setting target quantity", func(t *testing.T) {
+		upsertCalled := false
+		setCalled := false
+		target := int32(15)
+
+		repo := &mockInventoryRepo{
+			getStockByVariantUUIDFn: func(context.Context, uuid.UUID, uuid.UUID) (sqlc.InventoryStock, error) {
+				return sqlc.InventoryStock{}, pgx.ErrNoRows
+			},
+			upsertVariantStockMetadataFn: func(_ context.Context, _ pgx.Tx, params sqlc.UpsertVariantStockMetadataParams) (sqlc.InventoryStock, error) {
+				upsertCalled = true
+				assert.Equal(t, p1, params.ProductUuid)
+				assert.True(t, params.VariantUuid.Valid)
+				return sqlc.InventoryStock{ProductUuid: p1, VariantUuid: params.VariantUuid, Quantity: 0}, nil
+			},
+			setVariantStockQuantityFn: func(_ context.Context, _ pgx.Tx, prodUUID, varUUID uuid.UUID, qty int32) (sqlc.InventoryStock, error) {
+				setCalled = true
+				assert.Equal(t, vWithRow, varUUID)
+				assert.Equal(t, int32(15), qty)
+				return sqlc.InventoryStock{ProductUuid: prodUUID, VariantUuid: pgtype.UUID{Bytes: varUUID, Valid: true}, Quantity: qty}, nil
+			},
+		}
+
+		tx := &fakeTx{}
+		svc := service.NewInventoryService(repo, &fakeTxBeginner{tx: tx})
+		mv, err := svc.AdjustStock(context.Background(), nil, nil, dto.AdjustStockInput{
+			ProductUUID:    p1.String(),
+			VariantUUID:    ptrStr(vWithRow.String()),
+			ChangeType:     "MANUAL_ADJUSTMENT",
+			TargetQuantity: &target,
+		})
+
+		require.NoError(t, err)
+		assert.True(t, tx.committed)
+		assert.True(t, upsertCalled)
+		assert.True(t, setCalled)
+		assert.Equal(t, int32(15), mv.StockAfter)
 	})
 }

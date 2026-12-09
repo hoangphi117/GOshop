@@ -3687,12 +3687,6 @@ export interface paths {
                     order_by?: "user_id" | "user_created_at";
                     /** @description Sort direction (asc/desc) */
                     sort?: "asc" | "desc";
-                    /** @description User level or role name filter (e.g. admin, manager, customer) */
-                    role?: string;
-                    /** @description User level filter (1=Admin, 2=Moderator, 3=Member) */
-                    level?: string;
-                    /** @description User status filter (1=Active, 2=Inactive, 3=Banned/Suspended) */
-                    status?: string;
                 };
                 header?: never;
                 path?: never;
@@ -3811,12 +3805,6 @@ export interface paths {
                     order_by?: "user_id" | "user_created_at";
                     /** @description Sort direction (asc/desc) */
                     sort?: "asc" | "desc";
-                    /** @description User level or role name filter (e.g. admin, manager, customer) */
-                    role?: string;
-                    /** @description User level filter (1=Admin, 2=Moderator, 3=Member) */
-                    level?: string;
-                    /** @description User status filter (1=Active, 2=Inactive, 3=Banned/Suspended) */
-                    status?: string;
                 };
                 header?: never;
                 path?: never;
@@ -6405,35 +6393,6 @@ export interface paths {
         head?: never;
         patch?: never;
         trace?: never;
-    };
-    "/categories/tree": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["goshop_internal_utils.APIResponse"] & {
-                            data?: components["schemas"]["dto.CategoryDTO"][];
-                        };
-                    };
-                };
-            };
-        };
     };
     "/categories": {
         parameters: {
@@ -10006,6 +9965,322 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/flash-sales/active": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get active flash sale
+         * @description Return the currently active flash sale campaign and items with live remaining counts from Redis (Cache-Control: 5s).
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Active flash sale campaign or null */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["utils.APIResponse"] & {
+                            data?: components["schemas"]["catalogdto.ActiveFlashSaleDTO"];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/flash-sales": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List flash sales
+         * @description List flash sale campaigns with optional status filter.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    status?: "scheduled" | "active" | "ended" | "cancelled";
+                    page?: number;
+                    limit?: number;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Paginated flash sales */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["utils.APIResponse"] & {
+                            data?: components["schemas"]["catalogdto.FlashSaleDTO"][];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Create flash sale
+         * @description Create a scheduled or active flash sale campaign, validate inventory quota and schedule overlap, and pre-warm Redis.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["catalogdto.CreateFlashSaleInput"];
+                };
+            };
+            responses: {
+                /** @description Flash sale created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["utils.APIResponse"] & {
+                            data?: components["schemas"]["catalogdto.FlashSaleDTO"];
+                        };
+                    };
+                };
+                /** @description Validation error */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["utils.ErrorResponse"];
+                    };
+                };
+                /** @description Overlapping campaign */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["utils.ErrorResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/flash-sales/{uuid}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete flash sale
+         * @description Delete a scheduled flash sale with zero orders.
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    uuid: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Flash sale deleted */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["utils.APIResponse"];
+                    };
+                };
+                /** @description Campaign has orders or already started */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["utils.ErrorResponse"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        /**
+         * Update or cancel flash sale
+         * @description Edit a scheduled flash sale or cancel any non-ended campaign.
+         */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    uuid: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["catalogdto.UpdateFlashSaleInput"];
+                };
+            };
+            responses: {
+                /** @description Flash sale updated */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["utils.APIResponse"] & {
+                            data?: components["schemas"]["catalogdto.FlashSaleDTO"];
+                        };
+                    };
+                };
+                /** @description Campaign cannot be edited */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["utils.ErrorResponse"];
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
+    "/api/v1/admin/flash-sales/{uuid}/resync": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Resync flash sale Redis counters
+         * @description Rebuild Redis flash sale stock counters from the Postgres ledger.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    uuid: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Redis counters resynced */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["utils.APIResponse"] & {
+                            data?: components["schemas"]["catalogdto.FlashSaleDTO"];
+                        };
+                    };
+                };
+                /** @description Campaign ended or cancelled */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["utils.ErrorResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/categories/tree": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get category tree
+         * @description Retrieve nested category tree
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["goshop_internal_utils.APIResponse"] & {
+                            data?: components["schemas"]["dto.CategoryDTO"][];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -10179,9 +10454,6 @@ export interface components {
             category_name?: string;
             created_at?: string;
             description?: string;
-            parent_id?: number | null;
-            category_level?: number;
-            children?: components["schemas"]["dto.CategoryDTO"][];
             slug?: string;
             status?: string;
             updated_at?: string;
@@ -10256,8 +10528,6 @@ export interface components {
             category_name?: string;
             description?: string;
             name?: string;
-            parent_id?: number | null;
-            parent_uuid?: string | null;
             /** @enum {integer} */
             status?: 1 | 2;
         };
@@ -10329,20 +10599,9 @@ export interface components {
             name: string;
             price: number;
             sku?: string;
-            specifications?: { [key: string]: string };
             /** @enum {integer} */
             status?: 1 | 2 | 3;
             stock?: number;
-            variants?: Array<{
-                sku: string;
-                title: string;
-                price: number;
-                compare_at_price?: number;
-                image_url?: string;
-                attributes?: { [key: string]: string };
-                position?: number;
-                status?: 1 | 2;
-            }>;
         };
         "dto.CreateReviewInput": {
             comment?: string;
@@ -10499,6 +10758,7 @@ export interface components {
             quantity?: number;
             subtotal?: number;
             uuid?: string;
+            flash_sale_uuid?: string;
         };
         "dto.OrderReturnDTO": {
             bank_account?: string;
@@ -10597,7 +10857,6 @@ export interface components {
             reviews_count?: number;
             sku?: string;
             slug?: string;
-            specifications?: { [key: string]: string };
             status?: string;
             stock?: number;
             updated_at?: string;
@@ -10830,8 +11089,6 @@ export interface components {
             category_name?: string;
             description?: string;
             name?: string;
-            parent_id?: number | null;
-            parent_uuid?: string | null;
             /** @enum {integer} */
             status?: 1 | 2;
             uuid?: string;
@@ -10875,7 +11132,6 @@ export interface components {
             name?: string;
             price?: number;
             sku?: string;
-            specifications?: { [key: string]: string };
             /** @enum {integer} */
             status?: 1 | 2 | 3;
             stock?: number;
@@ -11105,6 +11361,69 @@ export interface components {
         "dto.SessionResponse": {
             session_id: string;
             expires_in: number;
+        };
+        "catalogdto.ActiveFlashSaleItemDTO": {
+            product_uuid?: string;
+            variant_uuid?: string;
+            product_name?: string;
+            slug?: string;
+            image_url?: string;
+            original_price?: number;
+            sale_price?: number;
+            quota?: number;
+            sold_count?: number;
+            remaining?: number;
+            per_user_limit?: number;
+        };
+        "catalogdto.ActiveFlashSaleDTO": {
+            uuid?: string;
+            title?: string;
+            /** Format: date-time */
+            starts_at?: string;
+            /** Format: date-time */
+            ends_at?: string;
+            /** Format: date-time */
+            server_time?: string;
+            items?: components["schemas"]["catalogdto.ActiveFlashSaleItemDTO"][];
+        };
+        "catalogdto.FlashSaleDTO": {
+            uuid?: string;
+            title?: string;
+            /** Format: date-time */
+            starts_at?: string;
+            /** Format: date-time */
+            ends_at?: string;
+            status?: string;
+            /** Format: date-time */
+            created_at?: string;
+            /** Format: date-time */
+            updated_at?: string;
+            items?: components["schemas"]["catalogdto.ActiveFlashSaleItemDTO"][];
+        };
+        "catalogdto.FlashSaleItemInput": {
+            product_uuid: string;
+            variant_uuid?: string;
+            sale_price: number;
+            quota: number;
+            per_user_limit?: number;
+        };
+        "catalogdto.CreateFlashSaleInput": {
+            title: string;
+            /** Format: date-time */
+            starts_at: string;
+            /** Format: date-time */
+            ends_at: string;
+            items: components["schemas"]["catalogdto.FlashSaleItemInput"][];
+        };
+        "catalogdto.UpdateFlashSaleInput": {
+            title?: string;
+            /** Format: date-time */
+            starts_at?: string;
+            /** Format: date-time */
+            ends_at?: string;
+            /** @enum {string} */
+            action?: "cancel";
+            items?: components["schemas"]["catalogdto.FlashSaleItemInput"][];
         };
     };
     responses: never;

@@ -7,6 +7,7 @@ package sqlc
 
 import (
 	"context"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -16,8 +17,8 @@ const adjustStockByUUID = `-- name: AdjustStockByUUID :one
 UPDATE inventory_stocks
 SET quantity = quantity + $2,
     updated_at = now()
-WHERE product_uuid = $1 AND (quantity + $2) >= 0
-RETURNING inventory_id, product_id, product_uuid, quantity, reserved_quantity, created_at, updated_at
+WHERE product_uuid = $1 AND variant_uuid IS NULL AND (quantity + $2) >= 0
+RETURNING inventory_id, product_id, product_uuid, quantity, reserved_quantity, created_at, updated_at, variant_uuid, variant_id
 `
 
 type AdjustStockByUUIDParams struct {
@@ -36,6 +37,39 @@ func (q *Queries) AdjustStockByUUID(ctx context.Context, arg AdjustStockByUUIDPa
 		&i.ReservedQuantity,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.VariantUuid,
+		&i.VariantID,
+	)
+	return i, err
+}
+
+const adjustVariantStockByUUID = `-- name: AdjustVariantStockByUUID :one
+UPDATE inventory_stocks
+SET quantity = quantity + $3,
+    updated_at = now()
+WHERE product_uuid = $1 AND variant_uuid = $2 AND (quantity + $3) >= 0
+RETURNING inventory_id, product_id, product_uuid, quantity, reserved_quantity, created_at, updated_at, variant_uuid, variant_id
+`
+
+type AdjustVariantStockByUUIDParams struct {
+	ProductUuid uuid.UUID   `json:"product_uuid"`
+	VariantUuid pgtype.UUID `json:"variant_uuid"`
+	Quantity    int32       `json:"quantity"`
+}
+
+func (q *Queries) AdjustVariantStockByUUID(ctx context.Context, arg AdjustVariantStockByUUIDParams) (InventoryStock, error) {
+	row := q.db.QueryRow(ctx, adjustVariantStockByUUID, arg.ProductUuid, arg.VariantUuid, arg.Quantity)
+	var i InventoryStock
+	err := row.Scan(
+		&i.InventoryID,
+		&i.ProductID,
+		&i.ProductUuid,
+		&i.Quantity,
+		&i.ReservedQuantity,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.VariantUuid,
+		&i.VariantID,
 	)
 	return i, err
 }
@@ -60,23 +94,28 @@ WHERE (
     $1::uuid IS NULL
     OR sm.product_uuid = $1::uuid
 ) AND (
-    $2::VARCHAR IS NULL
-    OR sm.change_type = $2::VARCHAR
+    $2::uuid IS NULL
+    OR sm.variant_uuid = $2::uuid
 ) AND (
-    $3::TIMESTAMPTZ IS NULL
-    OR sm.created_at >= $3::TIMESTAMPTZ
+    $3::VARCHAR IS NULL
+    OR sm.change_type = $3::VARCHAR
 ) AND (
     $4::TIMESTAMPTZ IS NULL
-    OR sm.created_at <= $4::TIMESTAMPTZ
+    OR sm.created_at >= $4::TIMESTAMPTZ
 ) AND (
-    $5::TEXT IS NULL
-    OR sm.product_uuid::TEXT ILIKE '%' || $5::TEXT || '%'
-    OR sm.reference_id ILIKE '%' || $5::TEXT || '%'
+    $5::TIMESTAMPTZ IS NULL
+    OR sm.created_at <= $5::TIMESTAMPTZ
+) AND (
+    $6::TEXT IS NULL
+    OR sm.product_uuid::TEXT ILIKE '%' || $6::TEXT || '%'
+    OR sm.variant_uuid::TEXT ILIKE '%' || $6::TEXT || '%'
+    OR sm.reference_id ILIKE '%' || $6::TEXT || '%'
 )
 `
 
 type CountStockMovementsParams struct {
 	ProductUuid pgtype.UUID        `json:"product_uuid"`
+	VariantUuid pgtype.UUID        `json:"variant_uuid"`
 	ChangeType  *string            `json:"change_type"`
 	FromDate    pgtype.Timestamptz `json:"from_date"`
 	ToDate      pgtype.Timestamptz `json:"to_date"`
@@ -86,6 +125,7 @@ type CountStockMovementsParams struct {
 func (q *Queries) CountStockMovements(ctx context.Context, arg CountStockMovementsParams) (int64, error) {
 	row := q.db.QueryRow(ctx, countStockMovements,
 		arg.ProductUuid,
+		arg.VariantUuid,
 		arg.ChangeType,
 		arg.FromDate,
 		arg.ToDate,
@@ -100,6 +140,7 @@ const createStockMovement = `-- name: CreateStockMovement :one
 INSERT INTO stock_movements (
     product_id,
     product_uuid,
+    variant_uuid,
     change_type,
     quantity_change,
     stock_before,
@@ -110,13 +151,14 @@ INSERT INTO stock_movements (
     actor_uuid,
     actor_name,
     note
-) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
-RETURNING movement_id, movement_uuid, product_id, product_uuid, change_type, quantity_change, stock_before, stock_after, reference_id, reference_type, actor_id, actor_uuid, actor_name, note, created_at
+) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+RETURNING movement_id, movement_uuid, product_id, product_uuid, change_type, quantity_change, stock_before, stock_after, reference_id, reference_type, actor_id, actor_uuid, actor_name, note, created_at, variant_uuid, variant_id
 `
 
 type CreateStockMovementParams struct {
 	ProductID      *int32      `json:"product_id"`
 	ProductUuid    uuid.UUID   `json:"product_uuid"`
+	VariantUuid    pgtype.UUID `json:"variant_uuid"`
 	ChangeType     string      `json:"change_type"`
 	QuantityChange int32       `json:"quantity_change"`
 	StockBefore    int32       `json:"stock_before"`
@@ -133,6 +175,7 @@ func (q *Queries) CreateStockMovement(ctx context.Context, arg CreateStockMoveme
 	row := q.db.QueryRow(ctx, createStockMovement,
 		arg.ProductID,
 		arg.ProductUuid,
+		arg.VariantUuid,
 		arg.ChangeType,
 		arg.QuantityChange,
 		arg.StockBefore,
@@ -161,6 +204,8 @@ func (q *Queries) CreateStockMovement(ctx context.Context, arg CreateStockMoveme
 		&i.ActorName,
 		&i.Note,
 		&i.CreatedAt,
+		&i.VariantUuid,
+		&i.VariantID,
 	)
 	return i, err
 }
@@ -169,8 +214,8 @@ const deductStockByID = `-- name: DeductStockByID :one
 UPDATE inventory_stocks
 SET quantity = quantity - $2,
     updated_at = now()
-WHERE product_id = $1 AND quantity >= $2
-RETURNING inventory_id, product_id, product_uuid, quantity, reserved_quantity, created_at, updated_at
+WHERE product_id = $1 AND variant_uuid IS NULL AND quantity >= $2
+RETURNING inventory_id, product_id, product_uuid, quantity, reserved_quantity, created_at, updated_at, variant_uuid, variant_id
 `
 
 type DeductStockByIDParams struct {
@@ -189,6 +234,8 @@ func (q *Queries) DeductStockByID(ctx context.Context, arg DeductStockByIDParams
 		&i.ReservedQuantity,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.VariantUuid,
+		&i.VariantID,
 	)
 	return i, err
 }
@@ -197,8 +244,8 @@ const deductStockByUUID = `-- name: DeductStockByUUID :one
 UPDATE inventory_stocks
 SET quantity = quantity - $2,
     updated_at = now()
-WHERE product_uuid = $1 AND quantity >= $2
-RETURNING inventory_id, product_id, product_uuid, quantity, reserved_quantity, created_at, updated_at
+WHERE product_uuid = $1 AND variant_uuid IS NULL AND quantity >= $2
+RETURNING inventory_id, product_id, product_uuid, quantity, reserved_quantity, created_at, updated_at, variant_uuid, variant_id
 `
 
 type DeductStockByUUIDParams struct {
@@ -217,13 +264,46 @@ func (q *Queries) DeductStockByUUID(ctx context.Context, arg DeductStockByUUIDPa
 		&i.ReservedQuantity,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.VariantUuid,
+		&i.VariantID,
+	)
+	return i, err
+}
+
+const deductVariantStockByUUID = `-- name: DeductVariantStockByUUID :one
+UPDATE inventory_stocks
+SET quantity = quantity - $3,
+    updated_at = now()
+WHERE product_uuid = $1 AND variant_uuid = $2 AND quantity >= $3
+RETURNING inventory_id, product_id, product_uuid, quantity, reserved_quantity, created_at, updated_at, variant_uuid, variant_id
+`
+
+type DeductVariantStockByUUIDParams struct {
+	ProductUuid uuid.UUID   `json:"product_uuid"`
+	VariantUuid pgtype.UUID `json:"variant_uuid"`
+	Quantity    int32       `json:"quantity"`
+}
+
+func (q *Queries) DeductVariantStockByUUID(ctx context.Context, arg DeductVariantStockByUUIDParams) (InventoryStock, error) {
+	row := q.db.QueryRow(ctx, deductVariantStockByUUID, arg.ProductUuid, arg.VariantUuid, arg.Quantity)
+	var i InventoryStock
+	err := row.Scan(
+		&i.InventoryID,
+		&i.ProductID,
+		&i.ProductUuid,
+		&i.Quantity,
+		&i.ReservedQuantity,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.VariantUuid,
+		&i.VariantID,
 	)
 	return i, err
 }
 
 const getMovementByRefAndProductID = `-- name: GetMovementByRefAndProductID :one
-SELECT movement_id, movement_uuid, product_id, product_uuid, change_type, quantity_change, stock_before, stock_after, reference_id, reference_type, actor_id, actor_uuid, actor_name, note, created_at FROM stock_movements
-WHERE reference_type = $1 AND reference_id = $2 AND product_id = $3
+SELECT movement_id, movement_uuid, product_id, product_uuid, change_type, quantity_change, stock_before, stock_after, reference_id, reference_type, actor_id, actor_uuid, actor_name, note, created_at, variant_uuid, variant_id FROM stock_movements
+WHERE reference_type = $1 AND reference_id = $2 AND product_id = $3 AND variant_uuid IS NULL
 LIMIT 1
 `
 
@@ -252,13 +332,15 @@ func (q *Queries) GetMovementByRefAndProductID(ctx context.Context, arg GetMovem
 		&i.ActorName,
 		&i.Note,
 		&i.CreatedAt,
+		&i.VariantUuid,
+		&i.VariantID,
 	)
 	return i, err
 }
 
 const getMovementByRefAndProductUUID = `-- name: GetMovementByRefAndProductUUID :one
-SELECT movement_id, movement_uuid, product_id, product_uuid, change_type, quantity_change, stock_before, stock_after, reference_id, reference_type, actor_id, actor_uuid, actor_name, note, created_at FROM stock_movements
-WHERE reference_type = $1 AND reference_id = $2 AND product_uuid = $3
+SELECT movement_id, movement_uuid, product_id, product_uuid, change_type, quantity_change, stock_before, stock_after, reference_id, reference_type, actor_id, actor_uuid, actor_name, note, created_at, variant_uuid, variant_id FROM stock_movements
+WHERE reference_type = $1 AND reference_id = $2 AND product_uuid = $3 AND variant_uuid IS NULL
 LIMIT 1
 `
 
@@ -287,13 +369,52 @@ func (q *Queries) GetMovementByRefAndProductUUID(ctx context.Context, arg GetMov
 		&i.ActorName,
 		&i.Note,
 		&i.CreatedAt,
+		&i.VariantUuid,
+		&i.VariantID,
+	)
+	return i, err
+}
+
+const getMovementByRefAndVariantUUID = `-- name: GetMovementByRefAndVariantUUID :one
+SELECT movement_id, movement_uuid, product_id, product_uuid, change_type, quantity_change, stock_before, stock_after, reference_id, reference_type, actor_id, actor_uuid, actor_name, note, created_at, variant_uuid, variant_id FROM stock_movements
+WHERE reference_type = $1 AND reference_id = $2 AND variant_uuid = $3
+LIMIT 1
+`
+
+type GetMovementByRefAndVariantUUIDParams struct {
+	ReferenceType *string     `json:"reference_type"`
+	ReferenceID   *string     `json:"reference_id"`
+	VariantUuid   pgtype.UUID `json:"variant_uuid"`
+}
+
+func (q *Queries) GetMovementByRefAndVariantUUID(ctx context.Context, arg GetMovementByRefAndVariantUUIDParams) (StockMovement, error) {
+	row := q.db.QueryRow(ctx, getMovementByRefAndVariantUUID, arg.ReferenceType, arg.ReferenceID, arg.VariantUuid)
+	var i StockMovement
+	err := row.Scan(
+		&i.MovementID,
+		&i.MovementUuid,
+		&i.ProductID,
+		&i.ProductUuid,
+		&i.ChangeType,
+		&i.QuantityChange,
+		&i.StockBefore,
+		&i.StockAfter,
+		&i.ReferenceID,
+		&i.ReferenceType,
+		&i.ActorID,
+		&i.ActorUuid,
+		&i.ActorName,
+		&i.Note,
+		&i.CreatedAt,
+		&i.VariantUuid,
+		&i.VariantID,
 	)
 	return i, err
 }
 
 const getStockByProductID = `-- name: GetStockByProductID :one
-SELECT inventory_id, product_id, product_uuid, quantity, reserved_quantity, created_at, updated_at FROM inventory_stocks
-WHERE product_id = $1 LIMIT 1
+SELECT inventory_id, product_id, product_uuid, quantity, reserved_quantity, created_at, updated_at, variant_uuid, variant_id FROM inventory_stocks
+WHERE product_id = $1 AND variant_uuid IS NULL LIMIT 1
 `
 
 func (q *Queries) GetStockByProductID(ctx context.Context, productID *int32) (InventoryStock, error) {
@@ -307,13 +428,15 @@ func (q *Queries) GetStockByProductID(ctx context.Context, productID *int32) (In
 		&i.ReservedQuantity,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.VariantUuid,
+		&i.VariantID,
 	)
 	return i, err
 }
 
 const getStockByProductIDs = `-- name: GetStockByProductIDs :many
-SELECT inventory_id, product_id, product_uuid, quantity, reserved_quantity, created_at, updated_at FROM inventory_stocks
-WHERE product_id = ANY($1::int[])
+SELECT inventory_id, product_id, product_uuid, quantity, reserved_quantity, created_at, updated_at, variant_uuid, variant_id FROM inventory_stocks
+WHERE product_id = ANY($1::int[]) AND variant_uuid IS NULL
 ORDER BY product_id ASC
 `
 
@@ -334,6 +457,8 @@ func (q *Queries) GetStockByProductIDs(ctx context.Context, dollar_1 []int32) ([
 			&i.ReservedQuantity,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.VariantUuid,
+			&i.VariantID,
 		); err != nil {
 			return nil, err
 		}
@@ -346,8 +471,8 @@ func (q *Queries) GetStockByProductIDs(ctx context.Context, dollar_1 []int32) ([
 }
 
 const getStockByUUID = `-- name: GetStockByUUID :one
-SELECT inventory_id, product_id, product_uuid, quantity, reserved_quantity, created_at, updated_at FROM inventory_stocks
-WHERE product_uuid = $1 LIMIT 1
+SELECT inventory_id, product_id, product_uuid, quantity, reserved_quantity, created_at, updated_at, variant_uuid, variant_id FROM inventory_stocks
+WHERE product_uuid = $1 AND variant_uuid IS NULL LIMIT 1
 `
 
 func (q *Queries) GetStockByUUID(ctx context.Context, productUuid uuid.UUID) (InventoryStock, error) {
@@ -361,13 +486,15 @@ func (q *Queries) GetStockByUUID(ctx context.Context, productUuid uuid.UUID) (In
 		&i.ReservedQuantity,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.VariantUuid,
+		&i.VariantID,
 	)
 	return i, err
 }
 
 const getStockByUUIDs = `-- name: GetStockByUUIDs :many
-SELECT inventory_id, product_id, product_uuid, quantity, reserved_quantity, created_at, updated_at FROM inventory_stocks
-WHERE product_uuid = ANY($1::uuid[])
+SELECT inventory_id, product_id, product_uuid, quantity, reserved_quantity, created_at, updated_at, variant_uuid, variant_id FROM inventory_stocks
+WHERE product_uuid = ANY($1::uuid[]) AND variant_uuid IS NULL
 ORDER BY product_uuid ASC
 `
 
@@ -388,6 +515,71 @@ func (q *Queries) GetStockByUUIDs(ctx context.Context, dollar_1 []uuid.UUID) ([]
 			&i.ReservedQuantity,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.VariantUuid,
+			&i.VariantID,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const getStockByVariantUUID = `-- name: GetStockByVariantUUID :one
+SELECT inventory_id, product_id, product_uuid, quantity, reserved_quantity, created_at, updated_at, variant_uuid, variant_id FROM inventory_stocks
+WHERE product_uuid = $1 AND variant_uuid = $2 LIMIT 1
+`
+
+type GetStockByVariantUUIDParams struct {
+	ProductUuid uuid.UUID   `json:"product_uuid"`
+	VariantUuid pgtype.UUID `json:"variant_uuid"`
+}
+
+func (q *Queries) GetStockByVariantUUID(ctx context.Context, arg GetStockByVariantUUIDParams) (InventoryStock, error) {
+	row := q.db.QueryRow(ctx, getStockByVariantUUID, arg.ProductUuid, arg.VariantUuid)
+	var i InventoryStock
+	err := row.Scan(
+		&i.InventoryID,
+		&i.ProductID,
+		&i.ProductUuid,
+		&i.Quantity,
+		&i.ReservedQuantity,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.VariantUuid,
+		&i.VariantID,
+	)
+	return i, err
+}
+
+const getStockByVariantUUIDs = `-- name: GetStockByVariantUUIDs :many
+SELECT inventory_id, product_id, product_uuid, quantity, reserved_quantity, created_at, updated_at, variant_uuid, variant_id FROM inventory_stocks
+WHERE variant_uuid = ANY($1::uuid[])
+ORDER BY variant_uuid ASC
+`
+
+func (q *Queries) GetStockByVariantUUIDs(ctx context.Context, dollar_1 []uuid.UUID) ([]InventoryStock, error) {
+	rows, err := q.db.Query(ctx, getStockByVariantUUIDs, dollar_1)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []InventoryStock{}
+	for rows.Next() {
+		var i InventoryStock
+		if err := rows.Scan(
+			&i.InventoryID,
+			&i.ProductID,
+			&i.ProductUuid,
+			&i.Quantity,
+			&i.ReservedQuantity,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.VariantUuid,
+			&i.VariantID,
 		); err != nil {
 			return nil, err
 		}
@@ -401,7 +593,7 @@ func (q *Queries) GetStockByUUIDs(ctx context.Context, dollar_1 []uuid.UUID) ([]
 
 const listLowStockProducts = `-- name: ListLowStockProducts :many
 SELECT
-    inventory_id, product_id, product_uuid,
+    inventory_id, product_id, product_uuid, variant_uuid,
     (quantity - reserved_quantity)::int AS available_quantity
 FROM inventory_stocks
 WHERE (quantity - reserved_quantity) <= $1::int
@@ -415,10 +607,11 @@ type ListLowStockProductsParams struct {
 }
 
 type ListLowStockProductsRow struct {
-	InventoryID       int64     `json:"inventory_id"`
-	ProductID         *int32    `json:"product_id"`
-	ProductUuid       uuid.UUID `json:"product_uuid"`
-	AvailableQuantity int32     `json:"available_quantity"`
+	InventoryID       int64       `json:"inventory_id"`
+	ProductID         *int32      `json:"product_id"`
+	ProductUuid       uuid.UUID   `json:"product_uuid"`
+	VariantUuid       pgtype.UUID `json:"variant_uuid"`
+	AvailableQuantity int32       `json:"available_quantity"`
 }
 
 // Lowest available stock first (available = quantity - reserved).
@@ -435,6 +628,7 @@ func (q *Queries) ListLowStockProducts(ctx context.Context, arg ListLowStockProd
 			&i.InventoryID,
 			&i.ProductID,
 			&i.ProductUuid,
+			&i.VariantUuid,
 			&i.AvailableQuantity,
 		); err != nil {
 			return nil, err
@@ -453,6 +647,7 @@ SELECT
     sm.movement_uuid,
     sm.product_id,
     sm.product_uuid,
+    sm.variant_uuid,
     sm.change_type,
     sm.quantity_change,
     sm.stock_before,
@@ -469,27 +664,32 @@ WHERE (
     $1::uuid IS NULL
     OR sm.product_uuid = $1::uuid
 ) AND (
-    $2::VARCHAR IS NULL
-    OR sm.change_type = $2::VARCHAR
+    $2::uuid IS NULL
+    OR sm.variant_uuid = $2::uuid
 ) AND (
-    $3::TIMESTAMPTZ IS NULL
-    OR sm.created_at >= $3::TIMESTAMPTZ
+    $3::VARCHAR IS NULL
+    OR sm.change_type = $3::VARCHAR
 ) AND (
     $4::TIMESTAMPTZ IS NULL
-    OR sm.created_at <= $4::TIMESTAMPTZ
+    OR sm.created_at >= $4::TIMESTAMPTZ
+) AND (
+    $5::TIMESTAMPTZ IS NULL
+    OR sm.created_at <= $5::TIMESTAMPTZ
 ) AND (
     -- Catalog owns product names/SKUs; search matches the UUID or the
     -- movement reference instead (name search was dropped with the copy).
-    $5::TEXT IS NULL
-    OR sm.product_uuid::TEXT ILIKE '%' || $5::TEXT || '%'
-    OR sm.reference_id ILIKE '%' || $5::TEXT || '%'
+    $6::TEXT IS NULL
+    OR sm.product_uuid::TEXT ILIKE '%' || $6::TEXT || '%'
+    OR sm.variant_uuid::TEXT ILIKE '%' || $6::TEXT || '%'
+    OR sm.reference_id ILIKE '%' || $6::TEXT || '%'
 )
 ORDER BY sm.created_at DESC
-LIMIT $7 OFFSET $6
+LIMIT $8 OFFSET $7
 `
 
 type ListStockMovementsParams struct {
 	ProductUuid pgtype.UUID        `json:"product_uuid"`
+	VariantUuid pgtype.UUID        `json:"variant_uuid"`
 	ChangeType  *string            `json:"change_type"`
 	FromDate    pgtype.Timestamptz `json:"from_date"`
 	ToDate      pgtype.Timestamptz `json:"to_date"`
@@ -498,9 +698,29 @@ type ListStockMovementsParams struct {
 	Limit       int32              `json:"limit"`
 }
 
-func (q *Queries) ListStockMovements(ctx context.Context, arg ListStockMovementsParams) ([]StockMovement, error) {
+type ListStockMovementsRow struct {
+	MovementID     int64       `json:"movement_id"`
+	MovementUuid   uuid.UUID   `json:"movement_uuid"`
+	ProductID      *int32      `json:"product_id"`
+	ProductUuid    uuid.UUID   `json:"product_uuid"`
+	VariantUuid    pgtype.UUID `json:"variant_uuid"`
+	ChangeType     string      `json:"change_type"`
+	QuantityChange int32       `json:"quantity_change"`
+	StockBefore    int32       `json:"stock_before"`
+	StockAfter     int32       `json:"stock_after"`
+	ReferenceID    *string     `json:"reference_id"`
+	ReferenceType  *string     `json:"reference_type"`
+	ActorID        *int32      `json:"actor_id"`
+	ActorUuid      pgtype.UUID `json:"actor_uuid"`
+	ActorName      *string     `json:"actor_name"`
+	Note           *string     `json:"note"`
+	CreatedAt      time.Time   `json:"created_at"`
+}
+
+func (q *Queries) ListStockMovements(ctx context.Context, arg ListStockMovementsParams) ([]ListStockMovementsRow, error) {
 	rows, err := q.db.Query(ctx, listStockMovements,
 		arg.ProductUuid,
+		arg.VariantUuid,
 		arg.ChangeType,
 		arg.FromDate,
 		arg.ToDate,
@@ -512,14 +732,15 @@ func (q *Queries) ListStockMovements(ctx context.Context, arg ListStockMovements
 		return nil, err
 	}
 	defer rows.Close()
-	items := []StockMovement{}
+	items := []ListStockMovementsRow{}
 	for rows.Next() {
-		var i StockMovement
+		var i ListStockMovementsRow
 		if err := rows.Scan(
 			&i.MovementID,
 			&i.MovementUuid,
 			&i.ProductID,
 			&i.ProductUuid,
+			&i.VariantUuid,
 			&i.ChangeType,
 			&i.QuantityChange,
 			&i.StockBefore,
@@ -546,8 +767,8 @@ const restoreStockByID = `-- name: RestoreStockByID :one
 UPDATE inventory_stocks
 SET quantity = quantity + $2,
     updated_at = now()
-WHERE product_id = $1
-RETURNING inventory_id, product_id, product_uuid, quantity, reserved_quantity, created_at, updated_at
+WHERE product_id = $1 AND variant_uuid IS NULL
+RETURNING inventory_id, product_id, product_uuid, quantity, reserved_quantity, created_at, updated_at, variant_uuid, variant_id
 `
 
 type RestoreStockByIDParams struct {
@@ -566,6 +787,8 @@ func (q *Queries) RestoreStockByID(ctx context.Context, arg RestoreStockByIDPara
 		&i.ReservedQuantity,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.VariantUuid,
+		&i.VariantID,
 	)
 	return i, err
 }
@@ -574,8 +797,8 @@ const restoreStockByUUID = `-- name: RestoreStockByUUID :one
 UPDATE inventory_stocks
 SET quantity = quantity + $2,
     updated_at = now()
-WHERE product_uuid = $1
-RETURNING inventory_id, product_id, product_uuid, quantity, reserved_quantity, created_at, updated_at
+WHERE product_uuid = $1 AND variant_uuid IS NULL
+RETURNING inventory_id, product_id, product_uuid, quantity, reserved_quantity, created_at, updated_at, variant_uuid, variant_id
 `
 
 type RestoreStockByUUIDParams struct {
@@ -594,6 +817,39 @@ func (q *Queries) RestoreStockByUUID(ctx context.Context, arg RestoreStockByUUID
 		&i.ReservedQuantity,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.VariantUuid,
+		&i.VariantID,
+	)
+	return i, err
+}
+
+const restoreVariantStockByUUID = `-- name: RestoreVariantStockByUUID :one
+UPDATE inventory_stocks
+SET quantity = quantity + $3,
+    updated_at = now()
+WHERE product_uuid = $1 AND variant_uuid = $2
+RETURNING inventory_id, product_id, product_uuid, quantity, reserved_quantity, created_at, updated_at, variant_uuid, variant_id
+`
+
+type RestoreVariantStockByUUIDParams struct {
+	ProductUuid uuid.UUID   `json:"product_uuid"`
+	VariantUuid pgtype.UUID `json:"variant_uuid"`
+	Quantity    int32       `json:"quantity"`
+}
+
+func (q *Queries) RestoreVariantStockByUUID(ctx context.Context, arg RestoreVariantStockByUUIDParams) (InventoryStock, error) {
+	row := q.db.QueryRow(ctx, restoreVariantStockByUUID, arg.ProductUuid, arg.VariantUuid, arg.Quantity)
+	var i InventoryStock
+	err := row.Scan(
+		&i.InventoryID,
+		&i.ProductID,
+		&i.ProductUuid,
+		&i.Quantity,
+		&i.ReservedQuantity,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.VariantUuid,
+		&i.VariantID,
 	)
 	return i, err
 }
@@ -602,8 +858,8 @@ const setStockQuantity = `-- name: SetStockQuantity :one
 UPDATE inventory_stocks
 SET quantity = $2,
     updated_at = now()
-WHERE product_uuid = $1
-RETURNING inventory_id, product_id, product_uuid, quantity, reserved_quantity, created_at, updated_at
+WHERE product_uuid = $1 AND variant_uuid IS NULL
+RETURNING inventory_id, product_id, product_uuid, quantity, reserved_quantity, created_at, updated_at, variant_uuid, variant_id
 `
 
 type SetStockQuantityParams struct {
@@ -622,6 +878,39 @@ func (q *Queries) SetStockQuantity(ctx context.Context, arg SetStockQuantityPara
 		&i.ReservedQuantity,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.VariantUuid,
+		&i.VariantID,
+	)
+	return i, err
+}
+
+const setVariantStockQuantity = `-- name: SetVariantStockQuantity :one
+UPDATE inventory_stocks
+SET quantity = $3,
+    updated_at = now()
+WHERE product_uuid = $1 AND variant_uuid = $2
+RETURNING inventory_id, product_id, product_uuid, quantity, reserved_quantity, created_at, updated_at, variant_uuid, variant_id
+`
+
+type SetVariantStockQuantityParams struct {
+	ProductUuid uuid.UUID   `json:"product_uuid"`
+	VariantUuid pgtype.UUID `json:"variant_uuid"`
+	Quantity    int32       `json:"quantity"`
+}
+
+func (q *Queries) SetVariantStockQuantity(ctx context.Context, arg SetVariantStockQuantityParams) (InventoryStock, error) {
+	row := q.db.QueryRow(ctx, setVariantStockQuantity, arg.ProductUuid, arg.VariantUuid, arg.Quantity)
+	var i InventoryStock
+	err := row.Scan(
+		&i.InventoryID,
+		&i.ProductID,
+		&i.ProductUuid,
+		&i.Quantity,
+		&i.ReservedQuantity,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.VariantUuid,
+		&i.VariantID,
 	)
 	return i, err
 }
@@ -635,7 +924,7 @@ INSERT INTO inventory_stocks (
 ON CONFLICT (product_uuid) WHERE variant_uuid IS NULL DO UPDATE
 SET product_id = COALESCE(EXCLUDED.product_id, inventory_stocks.product_id),
     updated_at = now()
-RETURNING inventory_id, product_id, product_uuid, quantity, reserved_quantity, created_at, updated_at
+RETURNING inventory_id, product_id, product_uuid, quantity, reserved_quantity, created_at, updated_at, variant_uuid, variant_id
 `
 
 type UpsertStockMetadataParams struct {
@@ -655,6 +944,50 @@ func (q *Queries) UpsertStockMetadata(ctx context.Context, arg UpsertStockMetada
 		&i.ReservedQuantity,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.VariantUuid,
+		&i.VariantID,
+	)
+	return i, err
+}
+
+const upsertVariantStockMetadata = `-- name: UpsertVariantStockMetadata :one
+INSERT INTO inventory_stocks (
+    product_id,
+    product_uuid,
+    variant_uuid,
+    quantity
+) VALUES ($1, $2, $3, $4)
+ON CONFLICT (product_uuid, variant_uuid) WHERE variant_uuid IS NOT NULL DO UPDATE
+SET product_id = COALESCE(EXCLUDED.product_id, inventory_stocks.product_id),
+    updated_at = now()
+RETURNING inventory_id, product_id, product_uuid, quantity, reserved_quantity, created_at, updated_at, variant_uuid, variant_id
+`
+
+type UpsertVariantStockMetadataParams struct {
+	ProductID   *int32      `json:"product_id"`
+	ProductUuid uuid.UUID   `json:"product_uuid"`
+	VariantUuid pgtype.UUID `json:"variant_uuid"`
+	Quantity    int32       `json:"quantity"`
+}
+
+func (q *Queries) UpsertVariantStockMetadata(ctx context.Context, arg UpsertVariantStockMetadataParams) (InventoryStock, error) {
+	row := q.db.QueryRow(ctx, upsertVariantStockMetadata,
+		arg.ProductID,
+		arg.ProductUuid,
+		arg.VariantUuid,
+		arg.Quantity,
+	)
+	var i InventoryStock
+	err := row.Scan(
+		&i.InventoryID,
+		&i.ProductID,
+		&i.ProductUuid,
+		&i.Quantity,
+		&i.ReservedQuantity,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.VariantUuid,
+		&i.VariantID,
 	)
 	return i, err
 }
