@@ -8,6 +8,10 @@ import (
 	"time"
 
 	"github.com/segmentio/kafka-go"
+	"go.opentelemetry.io/otel"
+	"go.opentelemetry.io/otel/attribute"
+	otelcodes "go.opentelemetry.io/otel/codes"
+	"go.opentelemetry.io/otel/trace"
 
 	"goshop/shared/pkg/messaging"
 	"goshop/shared/pkg/utils"
@@ -50,6 +54,22 @@ type committerLike interface {
 func (r *retryRunner) apply(ctx context.Context, group string, reader committerLike, msg kafka.Message, handler messaging.Handler) error {
 	headers := toNeutralHeaders(msg.Headers)
 
+	// Restore upstream W3C traceparent from Kafka headers and open a Consumer span
+	// so every async consumer appears as a child hop in the end-to-end waterfall.
+	consumeCtx, span := otel.Tracer("goshop/kafka").Start(
+		extractTraceContext(ctx, msg.Headers),
+		"kafka.consume "+msg.Topic,
+		trace.WithSpanKind(trace.SpanKindConsumer),
+		trace.WithAttributes(
+			attribute.String("messaging.system", "kafka"),
+			attribute.String("messaging.destination.name", msg.Topic),
+			attribute.String("messaging.consumer.group.name", group),
+			attribute.String("goshop.event_type", headers.Get(headerEventType)),
+			attribute.Int64("messaging.kafka.message.offset", msg.Offset),
+		),
+	)
+	defer span.End()
+
 	traceID := headers.Get(headerTraceID)
 	if traceID == "" {
 		traceID = string(msg.Key)
@@ -63,18 +83,21 @@ func (r *retryRunner) apply(ctx context.Context, group string, reader committerL
 			backoff := retryBackoff(attempt - 1)
 			t := time.NewTimer(backoff)
 			select {
-			case <-ctx.Done():
+			case <-consumeCtx.Done():
 				t.Stop()
-				return ctx.Err()
+				span.RecordError(consumeCtx.Err())
+				span.SetStatus(otelcodes.Error, consumeCtx.Err().Error())
+				return consumeCtx.Err()
 			case <-t.C:
 			}
 		}
 
 		lastErr = handler(headers, msg.Value)
 		if lastErr == nil {
-			return reader.CommitMessages(ctx, msg)
+			return reader.CommitMessages(consumeCtx, msg)
 		}
 
+		span.RecordError(lastErr)
 		r.broker.logger.Warn().
 			Err(lastErr).
 			Str("trace_id", traceID).
@@ -85,6 +108,8 @@ func (r *retryRunner) apply(ctx context.Context, group string, reader committerL
 			Int64("offset", msg.Offset).
 			Msg("Message handler failed")
 	}
+
+	span.SetStatus(otelcodes.Error, lastErr.Error())
 
 	// Hết lượt retry → DLQ sibling, commit, đi tiếp (không block partition).
 	// The DLQ copy carries the cause, the group and the origin offset so an

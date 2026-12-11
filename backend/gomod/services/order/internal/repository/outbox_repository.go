@@ -9,6 +9,7 @@ import (
 	"goshop/contracts/events"
 	ordersqlc "goshop/services/order/internal/db/sqlc"
 	"goshop/shared/pkg/db"
+	"goshop/shared/pkg/telemetry"
 )
 
 type sqlOutboxRepository struct {
@@ -47,6 +48,7 @@ func (r *sqlOutboxRepository) Insert(ctx context.Context, tx pgx.Tx, aggregateTy
 	if err != nil {
 		return ordersqlc.OutboxEvent{}, err
 	}
+	payloadBytes = telemetry.InjectTraceIntoJSON(ctx, payloadBytes)
 
 	querier := r.db
 	if tx != nil {
@@ -68,6 +70,7 @@ func (r *sqlOutboxRepository) Create(ctx context.Context, tx pgx.Tx, aggregateTy
 	if err != nil {
 		return ordersqlc.OutboxEvent{}, err
 	}
+	enrichedPayload = telemetry.InjectTraceIntoJSON(ctx, enrichedPayload)
 	return r.getQuerier(tx).InsertOutboxEvent(ctx, ordersqlc.InsertOutboxEventParams{
 		AggregateType: aggregateType,
 		AggregateID:   aggregateID,

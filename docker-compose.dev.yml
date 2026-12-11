@@ -94,7 +94,6 @@ services:
       # Images are rendered by the browser, so the read URL must be the edge
       # origin (nginx proxies /goshop-media/ to MinIO), never the in-cluster name.
       - S3_PUBLIC_BASE_URL=${S3_PUBLIC_BASE_URL:-http://localhost/goshop-media}
-      - OTEL_EXPORTER_OTLP_ENDPOINT=${OTEL_EXPORTER_OTLP_ENDPOINT:-http://jaeger:4318}
     volumes:
       - ./backend:/app
       - ./backend/uploads:/app/uploads
@@ -459,6 +458,7 @@ services:
       - KAFKA_TLS_ENABLED=false
       - KAFKA_TLS_CA_FILE=
       - MEILISEARCH_HOST=http://meilisearch:7700
+      - OTEL_EXPORTER_OTLP_ENDPOINT=${OTEL_EXPORTER_OTLP_ENDPOINT:-http://jaeger:4318}
       - GOMEMLIMIT=1GiB
       - GOMAXPROCS=1
     cpus: 0.50
@@ -512,6 +512,7 @@ services:
       - KAFKA_TLS_CA_FILE=
       - JWT_SIGNING_ENABLED=false
       - JWT_PRIVATE_KEY=
+      - OTEL_EXPORTER_OTLP_ENDPOINT=${OTEL_EXPORTER_OTLP_ENDPOINT:-http://jaeger:4318}
       - GOMEMLIMIT=1GiB
       - GOMAXPROCS=1
     cpus: 0.50
@@ -559,6 +560,7 @@ services:
       # this, clients die with "load TLS CA: open /app/kafka/tls/ca.crt".
       - KAFKA_TLS_ENABLED=false
       - KAFKA_TLS_CA_FILE=
+      - OTEL_EXPORTER_OTLP_ENDPOINT=${OTEL_EXPORTER_OTLP_ENDPOINT:-http://jaeger:4318}
       - GOMEMLIMIT=96MiB
       - GOMAXPROCS=1
     cpus: 0.50
@@ -606,6 +608,7 @@ services:
       # this, clients die with "load TLS CA: open /app/kafka/tls/ca.crt".
       - KAFKA_TLS_ENABLED=false
       - KAFKA_TLS_CA_FILE=
+      - OTEL_EXPORTER_OTLP_ENDPOINT=${OTEL_EXPORTER_OTLP_ENDPOINT:-http://jaeger:4318}
       - GOMEMLIMIT=1GiB
       - GOMAXPROCS=1
     cpus: 0.50
@@ -652,6 +655,7 @@ services:
       # (see the kafka service). Without this, banner dies at "load TLS CA".
       - KAFKA_TLS_ENABLED=false
       - KAFKA_TLS_CA_FILE=
+      - OTEL_EXPORTER_OTLP_ENDPOINT=${OTEL_EXPORTER_OTLP_ENDPOINT:-http://jaeger:4318}
       - GOMEMLIMIT=96MiB
       - GOMAXPROCS=1
     cpus: 0.50
@@ -709,6 +713,7 @@ services:
       # the service logs that at boot instead of failing to start.
       - REDIS_ADDR=redis:6379
       - JWT_SIGNING_ENABLED=false
+      - OTEL_EXPORTER_OTLP_ENDPOINT=${OTEL_EXPORTER_OTLP_ENDPOINT:-http://jaeger:4318}
       - GOMEMLIMIT=96MiB
       - GOMAXPROCS=1
     cpus: 0.50
@@ -954,6 +959,7 @@ services:
       # worker serves no HTTP router, so it is the one service that needs the
       # separate /metrics listener (shared/pkg/metrics.ListenAndServe).
       - METRICS_PORT=9464
+      - OTEL_EXPORTER_OTLP_ENDPOINT=${OTEL_EXPORTER_OTLP_ENDPOINT:-http://jaeger:4318}
     volumes:
       - ./backend:/app
     depends_on:
@@ -1168,7 +1174,6 @@ services:
       - MEILI_MASTER_KEY=${MEILISEARCH_MASTER_KEY:-masterKey123}
       - MEILI_ENV=development
       - MEILI_NO_ANALYTICS=true
-      - OTEL_EXPORTER_OTLP_ENDPOINT=${OTEL_EXPORTER_OTLP_ENDPOINT:-http://jaeger:4318}
     volumes:
       - meilisearch-data:/meili_data
     networks:
