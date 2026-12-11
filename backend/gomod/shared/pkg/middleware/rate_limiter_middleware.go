@@ -139,9 +139,12 @@ func RateLimiterMiddleware(rateLimiterLogger *zerolog.Logger) gin.HandlerFunc {
 					Msg("rate limit exceeded")
 			}
 
+			ctx.Header("Retry-After", "1")
 			ctx.AbortWithStatusJSON(http.StatusTooManyRequests, gin.H{
-				"error":   "too many requests",
-				"message": "Too many requests. Please try again later.",
+				"code":        utils.ErrCodeTooManyRequests,
+				"error":       "too many requests",
+				"message":     "Too many requests. Please try again later.",
+				"retry_after": 1,
 			})
 			return
 		}

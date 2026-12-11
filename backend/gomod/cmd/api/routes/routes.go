@@ -41,13 +41,22 @@ func RegisterRoutes(r *gin.Engine, authService auth.TokenService, cacheService c
 	recoveryLogger := utils.NewLoggerWithPath("api", "recovery.log", "warning")
 	rateLimiterLogger := utils.NewLoggerWithPath("api", "rate_limiter.log", "warning")
 
+	adaptiveLimiter := middleware.NewAdaptiveRateLimiter(middleware.AdaptiveRateLimitConfig{
+		AuthService: authService,
+		Logger:      rateLimiterLogger,
+	}, cacheService)
+
 	r.Use(gzip.Gzip(gzip.DefaultCompression))
 	r.Use(
-		middleware.RateLimiterMiddleware(rateLimiterLogger),
+		adaptiveLimiter.Middleware(),
 		middleware.CORSMiddleware(),
 		middleware.TraceMiddleware(),
 		middleware.LoggerMiddleware(httpLogger),
 		middleware.RecoveryMiddleware(recoveryLogger),
+		middleware.IdempotencyMiddleware(middleware.IdempotencyConfig{
+			CacheService: cacheService,
+			AuthService:  authService,
+		}),
 	)
 
 	middleware.InitAuthMiddleware(authService, cacheService)

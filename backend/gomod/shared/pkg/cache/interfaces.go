@@ -1,6 +1,10 @@
 package cache
 
-import "time"
+import (
+	"time"
+
+	"github.com/redis/go-redis/v9"
+)
 
 type RedisCacheService interface {
 	Set(key string, value any, ttl time.Duration) error
@@ -19,4 +23,10 @@ type RedisCacheService interface {
 type BatchCache interface {
 	MGet(keys []string) (map[string][]byte, error)
 	MSet(items map[string]any, ttl time.Duration) error
+}
+
+// RedisClientProvider is an optional capability exposing the underlying
+// *redis.Client for atomic Lua scripts (e.g. distributed token bucket).
+type RedisClientProvider interface {
+	RedisClient() *redis.Client
 }

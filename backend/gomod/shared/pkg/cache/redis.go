@@ -49,6 +49,10 @@ func NewRedisCacheService(rdb *redis.Client) RedisCacheService {
 	return cs
 }
 
+func (cs *redisCacheService) RedisClient() *redis.Client {
+	return cs.rdb
+}
+
 func (cs *redisCacheService) isRedisAvailable() bool {
 	if cs.rdb == nil {
 		return false
