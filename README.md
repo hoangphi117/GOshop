@@ -398,24 +398,20 @@ Tracing is **off unless an endpoint is configured** (`shared/pkg/telemetry`): wi
 > docker compose -f docker-compose.dev.yml --env-file backend/.env up -d --force-recreate order payment
 > ```
 
-A trace spans HTTP → gRPC → Kafka because the W3C `traceparent` is extracted by
-`middleware.TraceMiddleware()` and re-injected into Kafka record headers
-(`shared/pkg/kafka/trace.go`). `payment.settle` is an explicit child span, so a webhook can be
-followed from the provider IPN to the settlement transaction.
+A trace spans **Next.js → Nginx → API Gateway → gRPC → Order Transactional Outbox → Kafka Producer → Kafka Consumers** end to end under a single W3C `traceparent` (`shared/pkg/telemetry`, `shared/pkg/kafka/trace.go`). `payment.settle` is an explicit child span, so a webhook can be followed from the provider IPN to the settlement transaction.
 
-Trace boundaries, so you know what to expect in the UI:
+Trace boundaries in Jaeger / Tempo:
 
-| Span kind                          | Created by                                      | Continues the same trace?                                                                                        |
-| ---------------------------------- | ----------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| HTTP server span (one per request) | `middleware.TraceMiddleware()`                  | yes, extracts incoming `X-Trace-Id`                                                                              |
-| gRPC server span (one per call)    | `shared/pkg/telemetry.UnaryServerInterceptor()` | yes, extracts metadata                                                                                           |
-| gRPC client                        | interceptor injects only — **no client span**   | parent link preserved, no extra box                                                                              |
-| Kafka producer                     | `injectTraceContext` header only — **no span**  | header carries the id; see below                                                                                 |
-| Kafka consumer                     | **not extracted** (`kafka/retry.go`)            | no. The event keeps the producer's `trace_id` as a _log field_, and a consumer that does work starts a new trace |
+| Span kind                          | Created by                                                  | Continues the same trace?                                                     |
+| ---------------------------------- | ----------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| Storefront outbound request        | `frontend/apps/storefront/src/lib/trace.ts`                 | yes, generates W3C `traceparent` (`fetchServer` / `authFetch`)                |
+| API Gateway reverse proxy          | `cmd/api/routes/routes.go` (`otelProxyTransport`)           | yes, `SpanKindClient` (`gateway.proxy`) + injects `traceparent` / `tracestate` |
+| HTTP server span (per service)     | `middleware.TraceMiddleware()`                              | yes, extracts `traceparent` and echoes `X-Trace-Id`                           |
+| gRPC client & server               | `telemetry.UnaryClientInterceptor` / `UnaryServerInterceptor` | yes, propagates metadata and records per-RPC server spans                   |
+| Transactional Outbox (`order`)     | `telemetry.InjectTraceIntoJSON` + `OutboxPublisherWorker`   | yes, persists `traceparent` in `outbox_events` and opens `outbox.publish`     |
+| Kafka producer & consumers         | `shared/pkg/kafka` (`broker.go` + `retry.go`)               | yes, `SpanKindProducer` (`kafka.publish`) → `SpanKindConsumer` (`kafka.consume`) |
 
-That last row is a deliberate limit: an async consumer is a new unit of work, and stitching it
-into the request trace needs a span link, which is not implemented here. In practice you follow
-a checkout through Jaeger (sync part) and through `trace_id` in the logs (async part).
+A live `POST /api/v1/orders` checkout renders as **11 spans across 6 services** (`goshop-api` → `goshop-order` → `goshop-catalog` + `goshop-inventory` gRPC → `outbox.publish` → `kafka.publish` → parallel `kafka.consume` in `inventory`, `notification`, `catalog`, `cart`) on a single Jaeger waterfall.
 
 ### 3. Logs — one JSON line per event, shipped to Loki
 
@@ -575,20 +571,23 @@ broker — the one test that matters for the event pipeline. The rest is in
 
 ### Performance & Load Benchmarks (k6)
 
-Tested on the local production-shaped Docker topology (`Nginx` least-conn → `api1`/`api2` → domain services + Redis + PostgreSQL 18 + Meilisearch/pgvector, 5,000 seeded products):
+Tested on the local production-shaped Docker topology (`Nginx` least-conn → `api1`/`api2` → domain services + Redis + PostgreSQL 18 + Meilisearch/pgvector, `5,002` seeded products) using Open Model (`ramping-arrival-rate`), Zipfian `80/20` hot-key skew, and a Linux `grafana/k6` container to avoid host TCP ephemeral-port limits:
 
-| Workload / Scope | Throughput / Rate | Median / P95 Latency | Error Rate / Notes |
+| Workload / Scope | Throughput / Rate | Median / P95 Latency | Error Rate / Invariants |
 | :--- | :--- | :--- | :--- |
-| **Read Path — Steady Load** (`loadtest`: categories, list, filter, detail) | 20 req/s (`3,030` reqs) | **3.51 ms / 11.97 ms**; `/categories` P95 **776.64 µs** | **0.00%** errors (`100%` checks pass; edge `HIT` on `/categories` & `/banners`) |
-| **Read Path — Stress** (`stresstest` via `api1`, peak `1,500 req/s`) | **460.4 req/s** *(peaked at 1,500 req/s)* | **4.17 ms** *(200 OK med)* | **0** `502`/`504` crashes |
-| **Read Path — Spike** (`spiketest`: `100 → 1,000 req/s` in 5s) | **371.3 req/s** (`59,519` reqs) | **15.84 ms** *(baseline)*; `/categories` **100%** 200 OK | **0** `503` (with graceful stock fallback), **0** `502`/`504`, `97.33%` checks pass |
-| **Write Path — Checkout Burst** (`order_burst_test`: `POST /api/v1/orders` COD) | 10 orders/s (`51` orders) | **19.15 ms / 258.87 ms** | **0.00%** errors (`100%` Saga + Outbox pass) |
-| **Hybrid Search** (`GET /api/v1/products/search`: Meilisearch + `pgvector` RRF) | 20 req/s (`301` queries) | **31.14 ms / 37.90 ms** | **0.00%** errors (`max 90.23 ms`) |
+| **Read Path — Edge Micro-cache** (`stress_test`, `5s` Nginx cache, peak `10,000 req/s`) | **4,528.7 req/s** avg · `1,360,252` reqs (`21 GB`) | **421.68 µs / 31.60 ms** | **0.00%** errors (`100.00%` checks pass; **0** `502`/`503`/`504`) |
+| **Read Path — Uncached Backend** (`stress_test`, `2 vCPU` `catalog`, peak `2,000 req/s`) | **1,008.4 req/s** avg · `302,871` reqs (`4.6 GB`) | **1.60 ms / 16.08 ms** (`/categories` P95 **1.39 ms**) | **0.00%** errors (`99.99%` checks pass; `170` VUs max; saturation knee **~2,800–3,000 req/s**) |
+| **Read Path — Steady Load & Spike** (`loadtest` `20 req/s`; `spiketest` `100 → 1,000 req/s` in 5s) | `20 req/s` (`3,030` reqs) / `371.3 req/s` (`59,519` reqs) | **3.51 ms / 11.97 ms** (`loadtest`) | **0** `502`/`503`/`504`; `97.33%` spike checks pass |
+| **Write Path — Multi-SKU Checkout Soak** (`soak_checkout`: `80 orders/s`, 20 SKUs, GHN stub `120±40 ms`) | **80 orders/s** sustained · `5,799` orders | **51.11 ms / 73.05 ms** (`p99 = 105.77 ms`) | **0.00%** errors · `orders.outbox_events` drained (`0` pending) · **5,799 == 5,799** exact stock conservation (`150 orders/s` ceiling: `8,787` orders, **0** oversold) |
+| **Write Path — Flash Sale Race** (`flash_sale_race`: `2,000` concurrent VUs, `quota = 10`) | `2,000` simultaneous VUs | **6.96 s** (`1,000 VUs`: **2.06 s**) | **10** `201` / **1,990** `409` · **0** `5xx`/`429` · **0** oversold · idempotent cancel `8/8` pass |
+| **Write Path — Regular Inventory Race** (`inventory_race`: `500` concurrent VUs, `stock = 50`) | `500` simultaneous VUs | **11.39 s / 11.58 s** *(PG row-lock queue)* | **50** `201` / **450** `409` · **0** `5xx`/`429` · **0** oversold |
+| **Hybrid Search** (`GET /api/v1/products/search`: Meilisearch + `pgvector` RRF) | `20 req/s` (`301` queries) | **31.14 ms / 37.90 ms** | **0.00%** errors (`max 90.23 ms`) |
 
 **Key Engineering Outcomes:**
-- **4-Layer Caching & Stampede Protection:** Added L1/L2 Redis Cache-Aside + `singleflight` + batched Redis `MGET`/`MSET` for stock hydration (`30s` TTL with graceful fallback on `inventory` timeout), eliminating `503` errors (`22,170 → 0`) under `1,000 req/s` spikes.
-- **Hot-Path Gateway, Logger & Edge Caching:** Tuned shared reverse-proxy connection pools (`MaxIdleConnsPerHost: 128`), disabled JSON body buffering in production `LoggerMiddleware` (**19.1x** faster, **-82.5%** memory, **-95%** allocs), and added `Cache-Control` + Nginx `proxy_cache` (`X-Cache-Status: HIT`), cutting `/categories` P95 to **776.64 µs**.
-- **Zero-Downtime Load Shedding:** Under extreme Docker socket saturation (`1,000–1,500 req/s`), the Go services maintained `0` `502`/`504` crashes.
+- **4-Layer Caching & Stampede Protection:** L1/L2 Redis Cache-Aside + `singleflight` + batched Redis `MGET`/`MSET` for stock hydration (`30s` TTL with graceful fallback on `inventory` timeout), eliminating `503` errors (`22,170 → 0`) under `1,000 req/s` spikes.
+- **Zero-Overselling Under Extreme Contention:** Atomic Redis Lua reservation (`fs:stock`) for flash sales (`2,000` VUs, `0` oversold) and PostgreSQL atomic `UPDATE ... WHERE quantity >= $2` + Saga compensation for regular inventory (`500` VUs, `0` oversold; `8,787 == 8,787` even under `150 orders/s` saturation).
+- **Hot-Path Gateway, Logger & Edge Caching:** Tuned shared reverse-proxy connection pools (`MaxIdleConnsPerHost: 128`), disabled JSON body buffering in production `LoggerMiddleware` (**19.1x** faster, **-82.5%** memory, **-95%** allocs), and added Nginx `proxy_cache` (`5s` micro-cache reaches `10,000 req/s` peak with `0.00%` error and `421.68 µs` median).
+- **End-to-End Distributed Tracing:** Full W3C `traceparent` propagation from Next.js → Gateway → gRPC → Transactional Outbox → Kafka consumers (`6` services / `11` spans per checkout in Jaeger).
 
 ---
 

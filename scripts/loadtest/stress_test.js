@@ -23,6 +23,9 @@ const PRODUCT_PATH = __ENV.PRODUCT_PATH || "/api/v1/products";
 
 const BASE_RATE = parseInt(__ENV.BASE_RATE || "100", 10);
 const BREAKING_RATE = parseInt(__ENV.BREAKING_RATE || "1500", 10);
+// Zipfian / Pareto 80-20 traffic skew (set HOT_RATIO=0 for uniform random).
+const HOT_RATIO = parseFloat(__ENV.HOT_RATIO || "0.8");
+const HOT_POOL_FRAC = parseFloat(__ENV.HOT_POOL_FRAC || "0.1");
 
 export const options = {
   summaryTrendStats: ["avg", "min", "med", "max", "p(90)", "p(95)", "p(99)"],
@@ -75,6 +78,24 @@ function randInt(min, max) {
 
 function pick(arr) {
   return arr[Math.floor(Math.random() * arr.length)];
+}
+
+function pickHot(arr) {
+  if (!arr || arr.length === 0) return undefined;
+  const hotCount = Math.max(1, Math.ceil(arr.length * HOT_POOL_FRAC));
+  if (Math.random() < HOT_RATIO) {
+    return arr[Math.floor(Math.random() * hotCount)];
+  }
+  return arr[Math.floor(Math.random() * arr.length)];
+}
+
+function pickHotPage(maxP) {
+  if (maxP <= 1) return 1;
+  const hotMax = Math.max(1, Math.min(5, Math.ceil(maxP * HOT_POOL_FRAC)));
+  if (Math.random() < HOT_RATIO) {
+    return randInt(1, hotMax);
+  }
+  return randInt(1, maxP);
 }
 
 function maxPage(limit) {
@@ -170,7 +191,7 @@ export default function (data) {
     check(r, { "categories 200": (x) => x.status === 200 });
   } else if (roll < 0.5) {
     const limit = pick([12, 24, 36]);
-    const page = randInt(1, maxPage(limit));
+    const page = pickHotPage(maxPage(limit));
     const r = get(
       `${BASE_URL}/api/v1/products?limit=${limit}&page=${page}`,
       "products_page",
@@ -181,8 +202,8 @@ export default function (data) {
         typeof x.body === "string" && x.body.length > 300,
     });
   } else if (roll < 0.75 && data.categoryIds.length > 0) {
-    const cat = pick(data.categoryIds);
-    const page = randInt(1, 10);
+    const cat = pickHot(data.categoryIds);
+    const page = pickHotPage(10);
     const r = get(
       `${BASE_URL}/api/v1/products?limit=12&page=${page}&${CATEGORY_PARAM}=${cat}`,
       "products_by_category",
@@ -193,7 +214,7 @@ export default function (data) {
         typeof x.body === "string" && x.body.length > 300,
     });
   } else {
-    const id = pick(data.productIds);
+    const id = pickHot(data.productIds);
     const r = get(`${BASE_URL}${PRODUCT_PATH}/${id}`, "product_detail");
     check(r, {
       "product_detail 200": (x) => x.status === 200,

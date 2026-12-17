@@ -581,6 +581,40 @@ location /api/v1/categories {
 }
 
 # -----------------------------------------------------------------------------
+# 4.8. PUBLIC PRODUCTS MICRO-CACHE (/api/v1/products)
+# -----------------------------------------------------------------------------
+# 5s edge micro-cache for public product listings/details; authenticated
+# requests bypass the cache so logged-in/admin views always stay fresh.
+location /api/v1/products {
+    include /etc/nginx/conf.d/cors-headers.inc;
+    proxy_pass http://goshop_backend;
+    proxy_http_version 1.1;
+    proxy_set_header Connection "";
+    proxy_set_header Host $host;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_set_header X-Request-ID $request_id;
+    proxy_set_header X-API-KEY $goshop_api_key;
+    proxy_connect_timeout 10s;
+    proxy_read_timeout 60s;
+    proxy_send_timeout 60s;
+    proxy_request_buffering off;
+
+    proxy_cache goshop_public_cache;
+    proxy_cache_methods GET HEAD;
+    proxy_cache_valid 200 5s;
+    proxy_cache_lock on;
+    proxy_cache_use_stale error timeout updating http_500 http_502 http_503 http_504;
+    proxy_cache_bypass $http_authorization;
+    proxy_no_cache $http_authorization;
+    proxy_ignore_headers Set-Cookie;
+    add_header X-Cache-Status $upstream_cache_status always;
+
+    limit_req zone=api_read burst=200 nodelay;
+}
+
+# -----------------------------------------------------------------------------
 # 5. API GATEWAY REVERSE PROXY & LOAD BALANCER (/api/v1/)
 # -----------------------------------------------------------------------------
 # Remaining API paths go to the API gateway, which fans out to the owning

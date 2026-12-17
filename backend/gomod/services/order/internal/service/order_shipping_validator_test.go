@@ -82,3 +82,43 @@ func TestOrderShippingValidator_SingleflightAndCache(t *testing.T) {
 	assert.Equal(t, 32000.0, fee)
 	assert.Equal(t, int32(1), carrier.calls.Load(), "cached fee must not call carrier again")
 }
+
+func TestOrderShippingValidator_DevMockLatency(t *testing.T) {
+	t.Setenv("APP_ENV", "development")
+	t.Setenv("SHIPPING_MOCK_LATENCY_MS", "35")
+	t.Setenv("SHIPPING_MOCK_JITTER_MS", "5")
+	t.Setenv("SHIPPING_MOCK_FEE", "31500")
+
+	carrier := &stubCarrier{fee: 99999}
+	validator := orderservice.NewOrderShippingValidator(shipping.NewShippingFactory(carrier))
+
+	start := time.Now()
+	fee, err := validator.ValidateOrCalculateShippingFee(context.Background(), "ghn", 1442, "21211", 500, 0, 0)
+	elapsed := time.Since(start)
+
+	require.NoError(t, err)
+	assert.Equal(t, 31500.0, fee)
+	assert.GreaterOrEqual(t, elapsed, 25*time.Millisecond, "mock must simulate realistic latency on cache miss")
+	assert.Equal(t, int32(0), carrier.calls.Load(), "mock must not hit external carrier API")
+
+	// Second call hits cache immediately (< 10ms).
+	startCached := time.Now()
+	fee2, err := validator.ValidateOrCalculateShippingFee(context.Background(), "ghn", 1442, "21211", 500, 0, 0)
+	require.NoError(t, err)
+	assert.Equal(t, 31500.0, fee2)
+	assert.Less(t, time.Since(startCached), 20*time.Millisecond)
+}
+
+func TestOrderShippingValidator_MockDisabledInProduction(t *testing.T) {
+	t.Setenv("APP_ENV", "production")
+	t.Setenv("SHIPPING_MOCK_LATENCY_MS", "50")
+	t.Setenv("SHIPPING_MOCK_FEE", "10000")
+
+	carrier := &stubCarrier{fee: 45000}
+	validator := orderservice.NewOrderShippingValidator(shipping.NewShippingFactory(carrier))
+
+	fee, err := validator.ValidateOrCalculateShippingFee(context.Background(), "ghn", 1442, "21211", 500, 0, 0)
+	require.NoError(t, err)
+	assert.Equal(t, 45000.0, fee)
+	assert.Equal(t, int32(1), carrier.calls.Load(), "production must always call real carrier")
+}
