@@ -12,6 +12,11 @@ import (
 	"github.com/gin-gonic/gin"
 	swaggerFiles "github.com/swaggo/files"
 	ginSwagger "github.com/swaggo/gin-swagger"
+	"go.opentelemetry.io/otel"
+	"go.opentelemetry.io/otel/attribute"
+	otelcodes "go.opentelemetry.io/otel/codes"
+	"go.opentelemetry.io/otel/propagation"
+	"go.opentelemetry.io/otel/trace"
 
 	_ "goshop/shared/docs"
 	"goshop/shared/pkg/auth"
@@ -24,7 +29,40 @@ type Route interface {
 	Register(r *gin.RouterGroup)
 }
 
-func newProxyTransport() *http.Transport {
+type otelProxyTransport struct {
+	base http.RoundTripper
+}
+
+func (t *otelProxyTransport) RoundTrip(req *http.Request) (*http.Response, error) {
+	ctx, span := otel.Tracer("goshop/gateway-proxy").Start(
+		req.Context(),
+		"gateway.proxy "+req.Method+" "+req.URL.Host,
+		trace.WithSpanKind(trace.SpanKindClient),
+		trace.WithAttributes(
+			attribute.String("http.request.method", req.Method),
+			attribute.String("server.address", req.URL.Host),
+			attribute.String("url.path", req.URL.Path),
+		),
+	)
+	defer span.End()
+
+	outReq := req.Clone(ctx)
+	otel.GetTextMapPropagator().Inject(ctx, propagation.HeaderCarrier(outReq.Header))
+
+	resp, err := t.base.RoundTrip(outReq)
+	if err != nil {
+		span.RecordError(err)
+		span.SetStatus(otelcodes.Error, err.Error())
+		return nil, err
+	}
+	span.SetAttributes(attribute.Int("http.response.status_code", resp.StatusCode))
+	if resp.StatusCode >= http.StatusInternalServerError {
+		span.SetStatus(otelcodes.Error, http.StatusText(resp.StatusCode))
+	}
+	return resp, nil
+}
+
+func newProxyTransport() http.RoundTripper {
 	transport := http.DefaultTransport.(*http.Transport).Clone()
 	transport.DisableCompression = true
 	// Default MaxIdleConnsPerHost is 2, which causes TCP socket churn and
@@ -32,7 +70,7 @@ func newProxyTransport() *http.Transport {
 	transport.MaxIdleConns = 512
 	transport.MaxIdleConnsPerHost = 128
 	transport.IdleConnTimeout = 90 * time.Second
-	return transport
+	return &otelProxyTransport{base: transport}
 }
 
 func RegisterRoutes(r *gin.Engine, authService auth.TokenService, cacheService cache.RedisCacheService, normalRoutes []Route, adminRoutes []Route) {

@@ -25,7 +25,6 @@ func RegisterRoutes(
 	r.Use(
 		middleware.RateLimiterMiddleware(rateLimiterLogger),
 		middleware.CORSMiddleware(),
-		middleware.TraceMiddleware(),
 		middleware.LoggerMiddleware(httpLogger),
 		middleware.RecoveryMiddleware(recoveryLogger),
 	)

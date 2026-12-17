@@ -17,6 +17,10 @@ import (
 
 	"github.com/rs/zerolog"
 	"github.com/segmentio/kafka-go"
+	"go.opentelemetry.io/otel"
+	"go.opentelemetry.io/otel/attribute"
+	otelcodes "go.opentelemetry.io/otel/codes"
+	"go.opentelemetry.io/otel/trace"
 
 	"goshop/shared/pkg/logger"
 	"goshop/shared/pkg/messaging"
@@ -211,11 +215,33 @@ func (b *kafkaBroker) Publish(ctx context.Context, queue string, message any) er
 		return fmt.Errorf("kafka: failed to marshal message: %w", err)
 	}
 
-	rec, err := b.buildRecord(ctx, queue, body, 0)
+	topic, _, topicErr := TopicForEvent(queue)
+	spanName := "kafka.publish " + queue
+	if topicErr == nil && topic != "" {
+		spanName = "kafka.publish " + topic
+	}
+	pubCtx, span := otel.Tracer("goshop/kafka").Start(
+		ctx,
+		spanName,
+		trace.WithSpanKind(trace.SpanKindProducer),
+		trace.WithAttributes(
+			attribute.String("messaging.system", "kafka"),
+			attribute.String("messaging.destination.name", topic),
+			attribute.String("messaging.operation.type", "publish"),
+			attribute.String("goshop.event_type", queue),
+		),
+	)
+	defer span.End()
+
+	rec, err := b.buildRecord(pubCtx, queue, body, 0)
 	if err != nil {
+		span.RecordError(err)
+		span.SetStatus(otelcodes.Error, err.Error())
 		return err
 	}
-	if err := b.writer1().WriteMessages(ctx, rec); err != nil {
+	if err := b.writer1().WriteMessages(pubCtx, rec); err != nil {
+		span.RecordError(err)
+		span.SetStatus(otelcodes.Error, err.Error())
 		publishErrors.WithLabelValues(rec.Topic).Inc()
 		return fmt.Errorf("kafka: failed to publish to %s: %w", rec.Topic, err)
 	}

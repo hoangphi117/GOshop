@@ -7,9 +7,13 @@ import (
 	"time"
 
 	"github.com/rs/zerolog"
+	"go.opentelemetry.io/otel"
+	"go.opentelemetry.io/otel/attribute"
+	otelcodes "go.opentelemetry.io/otel/codes"
 
 	"goshop/services/order/internal/repository"
 	"goshop/shared/pkg/messaging"
+	"goshop/shared/pkg/telemetry"
 )
 
 type OutboxPublisherWorker struct {
@@ -87,16 +91,32 @@ func (w *OutboxPublisherWorker) ProcessBatch(ctx context.Context) (int, error) {
 		}
 
 		rawPayload := json.RawMessage(ev.Payload)
-		if err := w.broker.Publish(ctx, queue, rawPayload); err != nil {
+		pubCtx, span := otel.Tracer("goshop/order-outbox").Start(
+			telemetry.ExtractTraceFromJSON(ctx, ev.Payload),
+			"outbox.publish "+queue,
+		)
+		span.SetAttributes(
+			attribute.Int64("outbox.event_id", ev.EventID),
+			attribute.String("outbox.aggregate_type", ev.AggregateType),
+			attribute.String("outbox.aggregate_id", ev.AggregateID),
+			attribute.String("outbox.event_type", queue),
+		)
+		pubErr := w.broker.Publish(pubCtx, queue, rawPayload)
+		if pubErr != nil {
+			span.RecordError(pubErr)
+			span.SetStatus(otelcodes.Error, pubErr.Error())
+		}
+		span.End()
+		if pubErr != nil {
 			w.logger.Error().
-				Err(err).
+				Err(pubErr).
 				Int64("event_id", ev.EventID).
 				Str("queue", queue).
 				Str("aggregate_type", ev.AggregateType).
 				Str("aggregate_id", ev.AggregateID).
 				Msg("Failed to publish outbox event to message broker")
 
-			errMsg := err.Error()
+			errMsg := pubErr.Error()
 			if markErr := w.outboxRepo.MarkFailed(ctx, ev.EventID, errMsg); markErr != nil {
 				w.logger.Error().Err(markErr).Int64("event_id", ev.EventID).Msg("Failed to mark outbox event failed in db")
 			}
