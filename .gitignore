@@ -107,4 +107,6 @@ scripts/loadtest/.tokens.json
 scripts/loadtest/.race-summary.json
 scripts/loadtest/.inv-tokens.json
 scripts/loadtest/.inv-race-summary.json
+scripts/loadtest/.soak-tokens.json
+scripts/loadtest/.soak-summary.json
 

@@ -55,6 +55,17 @@ func (f *fakeFlashSaleRedis) HSet(_ context.Context, key string, values ...any) 
 	return redis.NewIntResult(0, nil)
 }
 
+func (f *fakeFlashSaleRedis) HGet(_ context.Context, key, field string) *redis.StringCmd {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if h, ok := f.hashes[key]; ok {
+		if v, exists := h[field]; exists {
+			return redis.NewStringResult(v, nil)
+		}
+	}
+	return redis.NewStringResult("", redis.Nil)
+}
+
 func (f *fakeFlashSaleRedis) Set(_ context.Context, key string, value any, expiration time.Duration) *redis.StatusCmd {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -462,4 +473,44 @@ func TestFlashSaleService_RejectsDuplicateAndMixedScopeItems(t *testing.T) {
 	})
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "Cannot combine a product-wide item with variant-specific items")
+}
+
+func TestFlashSaleService_PurgeDoesNotClobberNewerCampaignMeta(t *testing.T) {
+	ctx := context.Background()
+	q := newFakeFlashSaleQuerier()
+	rdb := newFakeFlashSaleRedis()
+
+	prodUUID := uuid.New()
+	q.products[prodUUID] = catalogsqlc.GetProductsByUUIDsRow{
+		ProductID:    1,
+		ProductUuid:  prodUUID,
+		ProductName:  "iPhone 16 Pro Max",
+		ProductSlug:  "iphone-16-pro-max",
+		ProductPrice: utils.FloatToNumeric(34990000),
+	}
+	inv := &fakeInvClient{stock: map[string]int32{prodUUID.String(): 50}}
+	svc := catalogservice.NewFlashSaleService(q, nil, inv, rdb)
+	now := time.Now().UTC()
+
+	older, err := svc.CreateFlashSale(ctx, catalogdto.CreateFlashSaleInput{
+		Title:    "Older Campaign",
+		StartsAt: now.Add(-1 * time.Minute),
+		EndsAt:   now.Add(1 * time.Hour),
+		Items:    []catalogdto.FlashSaleItemInput{{ProductUUID: prodUUID.String(), SalePrice: 17495000, Quota: 10, PerUserLimit: 1}},
+	})
+	require.NoError(t, err)
+
+	// Simulate a newer active campaign taking ownership of fs:item:<prodUUID>.
+	newerSaleUUID := uuid.New().String()
+	itemKey := fskeys.KeyItem(prodUUID.String(), "")
+	rdb.hashes[itemKey]["sale_uuid"] = newerSaleUUID
+
+	// Cancelling/purging the older campaign must not delete the newer campaign's fs:item hash.
+	cancelAction := "cancel"
+	_, err = svc.UpdateFlashSale(ctx, uuid.MustParse(older.UUID), catalogdto.UpdateFlashSaleInput{Action: &cancelAction})
+	require.NoError(t, err)
+
+	got, exists := rdb.hashes[itemKey]
+	require.True(t, exists, "fs:item owned by a newer campaign must not be deleted by an older campaign purge")
+	assert.Equal(t, newerSaleUUID, got["sale_uuid"])
 }
