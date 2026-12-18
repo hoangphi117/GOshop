@@ -26,6 +26,7 @@ import (
 // Satisfied by *redis.Client.
 type FlashSaleRedis interface {
 	HSet(ctx context.Context, key string, values ...any) *redis.IntCmd
+	HGet(ctx context.Context, key, field string) *redis.StringCmd
 	Set(ctx context.Context, key string, value any, expiration time.Duration) *redis.StatusCmd
 	Get(ctx context.Context, key string) *redis.StringCmd
 	Del(ctx context.Context, keys ...string) *redis.IntCmd
@@ -252,8 +253,8 @@ func (s *flashSaleService) UpdateFlashSale(ctx context.Context, saleUUID uuid.UU
 				return nil, utils.WrapError(utils.ErrCodeInternal, "Failed to cancel flash sale", err)
 			}
 		}
-		// Purge only fs:item keys; keep fs:stock, fs:user, fs:resv so pending orders release cleanly.
-		s.purgeItemMetaKeys(ctx, existingItems)
+		// Purge only fs:item keys owned by this campaign; keep fs:stock, fs:user, fs:resv so pending orders release cleanly.
+		s.purgeItemMetaKeys(ctx, updated.Uuid.String(), existingItems)
 
 		enriched, enrichErr := s.enrichFlashSaleItems(ctx, updated.Uuid.String(), existingItems)
 		if enrichErr != nil {
@@ -357,7 +358,7 @@ func (s *flashSaleService) UpdateFlashSale(ctx context.Context, saleUUID uuid.UU
 	}
 
 	if input.Items != nil {
-		s.purgeItemMetaKeys(ctx, existingItems)
+		s.purgeItemMetaKeys(ctx, existing.Uuid.String(), existingItems)
 		s.purgeStockKeys(ctx, existing.Uuid.String(), existingItems)
 	}
 	if err := s.warmCampaignRedis(ctx, updatedSale, finalItems, nil); err != nil {
@@ -443,7 +444,7 @@ func (s *flashSaleService) DeleteFlashSale(ctx context.Context, saleUUID uuid.UU
 		return utils.NewError(utils.ErrCodeConflict, "Campaign is no longer scheduled; cancel it instead")
 	}
 
-	s.purgeItemMetaKeys(ctx, items)
+	s.purgeItemMetaKeys(ctx, sale.Uuid.String(), items)
 	s.purgeStockKeys(ctx, sale.Uuid.String(), items)
 	return nil
 }
@@ -566,7 +567,7 @@ func (s *flashSaleService) RunLifecycleTick(ctx context.Context) error {
 	for _, sale := range ended {
 		items, itemErr := s.querier.ListFlashSaleItemsBySaleID(ctx, sale.ID)
 		if itemErr == nil {
-			s.purgeItemMetaKeys(ctx, items)
+			s.purgeItemMetaKeys(ctx, sale.Uuid.String(), items)
 		}
 	}
 
@@ -867,17 +868,29 @@ func (s *flashSaleService) warmCampaignRedis(
 	return nil
 }
 
-func (s *flashSaleService) purgeItemMetaKeys(ctx context.Context, items []catalogsqlc.FlashSaleItem) {
+func (s *flashSaleService) purgeItemMetaKeys(ctx context.Context, saleUUID string, items []catalogsqlc.FlashSaleItem) {
 	if s.rdb == nil || len(items) == 0 {
 		return
 	}
+	expectedOwner := strings.TrimSpace(saleUUID)
 	keys := make([]string, 0, len(items))
 	for _, it := range items {
 		var vStr string
 		if it.VariantUuid != nil {
 			vStr = it.VariantUuid.String()
 		}
-		keys = append(keys, fskeys.KeyItem(it.ProductUuid.String(), vStr))
+		key := fskeys.KeyItem(it.ProductUuid.String(), vStr)
+		if expectedOwner != "" {
+			owner, err := s.rdb.HGet(ctx, key, "sale_uuid").Result()
+			if err != nil || strings.TrimSpace(owner) != expectedOwner {
+				// Skip keys already overwritten by a newer campaign on the same product/variant.
+				continue
+			}
+		}
+		keys = append(keys, key)
+	}
+	if len(keys) == 0 {
+		return
 	}
 	_ = s.rdb.Del(ctx, keys...).Err()
 }
@@ -901,7 +914,7 @@ func (s *flashSaleService) purgeCampaignRedisFull(ctx context.Context, saleUUID 
 	if s.rdb == nil {
 		return
 	}
-	s.purgeItemMetaKeys(ctx, items)
+	s.purgeItemMetaKeys(ctx, saleUUID, items)
 	s.purgeStockKeys(ctx, saleUUID, items)
 
 	// Scan and delete per-user counters for this expired campaign.

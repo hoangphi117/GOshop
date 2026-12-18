@@ -1,5 +1,6 @@
 import { createApiClient } from '@goshop/api-client'
 import { useAuthStore } from '@/stores/auth-store'
+import { createTraceparent } from './trace'
 
 export const API_BASE_URL =
   process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8080'
@@ -159,6 +160,9 @@ export async function authFetch(
     // Keeps the storefront's refresh cookie separate from the dashboard's.
     if (!headers.has('X-Client-App')) {
       headers.set('X-Client-App', 'storefront')
+    }
+    if (!headers.has('traceparent')) {
+      headers.set('traceparent', createTraceparent())
     }
     return headers
   }

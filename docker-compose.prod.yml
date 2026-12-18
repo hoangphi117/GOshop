@@ -55,6 +55,11 @@ services:
       # tmpfs: the rendered secret never touches any layer or volume.
       - type: tmpfs
         target: /etc/nginx/secret-conf
+      # Keep 64m public edge micro-cache in RAM instead of wearing VPS disk.
+      - type: tmpfs
+        target: /var/cache/nginx/goshop
+        tmpfs:
+          size: 83886080
       - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
       - ./nginx/conf.d:/etc/nginx/conf.d:ro
       - ./nginx/prod/goshop.conf:/etc/nginx/conf.d/goshop.conf:ro

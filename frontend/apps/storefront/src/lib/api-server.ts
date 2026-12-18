@@ -1,3 +1,5 @@
+import { createTraceparent } from './trace'
+
 export interface ProductVariant {
   uuid: string
   sku: string
@@ -99,13 +101,20 @@ export async function fetchServer<T>(
   const { revalidate = isDev ? 0 : 60, ...customInit } = init || {}
 
   try {
+    const incomingHeaders = new Headers(customInit.headers)
+    if (!incomingHeaders.has('Content-Type')) {
+      incomingHeaders.set('Content-Type', 'application/json')
+    }
+    if (!incomingHeaders.has('X-API-KEY') && API_KEY) {
+      incomingHeaders.set('X-API-KEY', API_KEY)
+    }
+    if (!incomingHeaders.has('traceparent')) {
+      incomingHeaders.set('traceparent', createTraceparent())
+    }
+
     const res = await fetch(url, {
       ...customInit,
-      headers: {
-        'Content-Type': 'application/json',
-        'X-API-KEY': API_KEY,
-        ...(customInit.headers || {}),
-      },
+      headers: incomingHeaders,
       ...(isDev
         ? { cache: 'no-store' as RequestCache }
         : ({ next: { revalidate } } as RequestInit & { next: { revalidate: number } })),
