@@ -61,7 +61,7 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@v5
         with:
-          go-version: '1.26.10'
+          go-version: '1.26.12'
           cache-dependency-path: backend/gomod/*/go.sum
 
       - name: Run Govulncheck
@@ -89,7 +89,7 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@v5
         with:
-          go-version: '1.26.10'
+          go-version: '1.26.12'
           cache-dependency-path: backend/gomod/*/go.sum
 
       - name: Install buf
@@ -337,32 +337,24 @@ jobs:
 
   deploy-vps:
     # Standard shape: build once, push an immutable tag, deploy that exact tag
-    # over SSH. The host needs no Go toolchain and no git history beyond the
-    # compose file. Rollback is re-pointing the tag (the script does it itself
-    # when the new container never turns healthy).
+    # on the VPS via a self-hosted runner (no inbound SSH needed). The host
+    # needs no Go toolchain and no git history beyond the compose file.
+    # Rollback is re-pointing the tag (the script does it itself when the new
+    # container never turns healthy).
     name: Deploy VPS
     needs: [test, vps-images]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
+    runs-on: self-hosted
     concurrency: deploy-vps
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
 
-      - name: Deploy over SSH
-        id: deploy_ssh
+      - name: Deploy on VPS
+        id: deploy_vps
         env:
-          SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
-          VPS_HOST: ${{ secrets.VPS_HOST }}
-          VPS_USER: ${{ secrets.VPS_USER }}
           IMAGE_TAG: ${{ github.sha }}
-        run: |
-          set -euo pipefail
-          install -d -m 700 ~/.ssh
-          printf '%s\n' "$SSH_KEY" > ~/.ssh/vps_deploy
-          chmod 600 ~/.ssh/vps_deploy
-          ssh -i ~/.ssh/vps_deploy -o StrictHostKeyChecking=accept-new \
-            "$VPS_USER@$VPS_HOST" "IMAGE_TAG=$IMAGE_TAG bash -s" < .github/deploy/vps.sh
+        run: bash .github/deploy/vps.sh
 
       - name: Install k6
         uses: grafana/setup-k6-action@v1
@@ -376,15 +368,10 @@ jobs:
         run: k6 run scripts/loadtest/smoke_post_deploy.js
 
       - name: Rollback on Smoke Failure
-        if: failure() && steps.deploy_ssh.outcome == 'success'
+        if: failure() && steps.deploy_vps.outcome == 'success'
         env:
-          VPS_HOST: ${{ secrets.VPS_HOST }}
-          VPS_USER: ${{ secrets.VPS_USER }}
           IMAGE_TAG: ${{ github.sha }}
-        run: |
-          set -euo pipefail
-          ssh -i ~/.ssh/vps_deploy -o StrictHostKeyChecking=accept-new \
-            "$VPS_USER@$VPS_HOST" "IMAGE_TAG=$IMAGE_TAG bash -s -- --rollback" < .github/deploy/vps.sh
+        run: bash .github/deploy/vps.sh --rollback
 
   acl:
     # The prod broker denies by default (KAFKA_ALLOW_EVERYONE_IF_NO_ACL_FOUND
@@ -458,7 +445,7 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@v5
         with:
-          go-version: '1.26.10'
+          go-version: '1.26.12'
           cache-dependency-path: backend/gomod/*/go.sum
 
       - name: Run integration smoke tests

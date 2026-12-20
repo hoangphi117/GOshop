@@ -402,7 +402,7 @@ export default async function ProductsPage({
                       className={`flex items-center justify-between px-3 py-2 rounded-xs text-xs font-semibold ${
                         currentMinPrice === undefined &&
                         currentMaxPrice === undefined
-                          ? "bg-[#E0F7FC] text-[#007D9C] font-bold font-heading"
+                          ? "bg-[#E0F7FC] text-[#00637C] font-bold font-heading"
                           : "text-slate-700 hover:bg-slate-50"
                       }`}
                     >
@@ -428,7 +428,7 @@ export default async function ProductsPage({
                           })}
                           className={`flex items-center justify-between px-3 py-2 rounded-xs text-xs font-semibold ${
                             isPresetActive
-                              ? "bg-[#E0F7FC] text-[#007D9C] font-bold font-heading"
+                              ? "bg-[#E0F7FC] text-[#00637C] font-bold font-heading"
                               : "text-slate-700 hover:bg-slate-50"
                           }`}
                         >
@@ -526,7 +526,7 @@ export default async function ProductsPage({
                       href={buildUrl({ min_rating: undefined, page: "1" })}
                       className={`flex items-center justify-between px-3 py-2 rounded-xs text-xs font-semibold ${
                         currentMinRating === undefined
-                          ? "bg-[#E0F7FC] text-[#007D9C] font-bold font-heading"
+                          ? "bg-[#E0F7FC] text-[#00637C] font-bold font-heading"
                           : "text-slate-700 hover:bg-slate-50"
                       }`}
                     >
@@ -545,7 +545,7 @@ export default async function ProductsPage({
                           })}
                           className={`flex items-center justify-between px-3 py-2 rounded-xs text-xs font-semibold ${
                             isRatingActive
-                              ? "bg-[#E0F7FC] text-[#007D9C] font-bold font-heading"
+                              ? "bg-[#E0F7FC] text-[#00637C] font-bold font-heading"
                               : "text-slate-700 hover:bg-slate-50"
                           }`}
                         >
@@ -598,7 +598,7 @@ export default async function ProductsPage({
                           })}
                           className={`flex items-center justify-between px-3 py-2 rounded-xs text-xs font-semibold ${
                             isSortActive
-                              ? "bg-[#E0F7FC] text-[#007D9C] font-bold font-heading"
+                              ? "bg-[#E0F7FC] text-[#00637C] font-bold font-heading"
                               : "text-slate-700 hover:bg-slate-50"
                           }`}
                         >
@@ -653,6 +653,7 @@ export default async function ProductsPage({
 
           {/* Right Product Grid Column (lg:col-span-9) */}
           <main className="lg:col-span-9 space-y-5">
+            <h2 className="sr-only">Product Results</h2>
             <SearchEvent
               query={currentSearch}
               resultCount={pagination?.total_records ?? products.length}
@@ -685,7 +686,7 @@ export default async function ProductsPage({
                           className={`text-[10px] px-1.5 py-0.2 rounded-full ${
                             isSubActive
                               ? "bg-white/20 text-white"
-                              : "bg-slate-100 text-slate-500"
+                              : "bg-slate-100 text-slate-600"
                           }`}
                         >
                           {sub.product_count}
@@ -857,10 +858,14 @@ export default async function ProductsPage({
                       <span>Prev</span>
                     </Link>
                   ) : (
-                    <span className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xs border border-slate-200 bg-slate-50 text-xs font-bold text-slate-400 cursor-not-allowed">
+                    <button
+                      type="button"
+                      disabled
+                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xs border border-slate-200 bg-slate-100 text-xs font-bold text-slate-600 cursor-not-allowed"
+                    >
                       <ChevronLeft className="w-3.5 h-3.5" />
                       <span>Prev</span>
-                    </span>
+                    </button>
                   )}
 
                   {/* Page Numbers: 1 ... window ... total */}
@@ -920,10 +925,14 @@ export default async function ProductsPage({
                       <ChevronRight className="w-3.5 h-3.5" />
                     </Link>
                   ) : (
-                    <span className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xs border border-slate-200 bg-slate-50 text-xs font-bold text-slate-400 cursor-not-allowed">
+                    <button
+                      type="button"
+                      disabled
+                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xs border border-slate-200 bg-slate-100 text-xs font-bold text-slate-600 cursor-not-allowed"
+                    >
                       <span>Next</span>
                       <ChevronRight className="w-3.5 h-3.5" />
-                    </span>
+                    </button>
                   )}
                 </div>
               </div>

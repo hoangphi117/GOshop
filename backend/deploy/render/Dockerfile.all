@@ -12,7 +12,7 @@
 # the TLS listeners, because the gateway terminates nothing — see §4.2 of
 # docs/DEPLOY-DOMAIN-RENDER-VERCEL.md.
 
-FROM golang:1.26.10-alpine AS builder
+FROM golang:1.26.12-alpine AS builder
 
 RUN apk add --no-cache ca-certificates
 WORKDIR /app

@@ -21,16 +21,15 @@ const nextConfig: NextConfig = {
   // server actions) from an unknown origin. Production builds ignore this.
   allowedDevOrigins: ["dev.goshop.dpdns.org"],
   images: {
-    // DB/API carry absolute browser-facing media URLs
-    // (S3_PUBLIC_BASE_URL=http://localhost/goshop-media). The internal image
-    // optimizer fetches that URL FROM the storefront container, where
-    // "localhost" is itself — fetch failed -> 500. Plain <img> and
-    // product-detail pages work, so serve sources as-is and let the edge
-    // (7d immutable cache) do the caching.
-    // ponytail: ceiling = no resize/AVIF. Upgrade = give the edge a
-    // browser-and-container resolvable host (network alias + hosts entry),
-    // sign media URLs with it, and re-enable the optimizer.
-    unoptimized: true,
+    // Local standalone Docker containers carry browser-facing localhost media
+    // URLs that the internal optimizer cannot fetch from inside the container.
+    // Keep optimization enabled on Vercel/production (where media is on R2 /
+    // Unsplash) so Next.js serves responsive AVIF/WebP images.
+    unoptimized:
+      process.env.NEXT_OUTPUT_STANDALONE === "true" ||
+      process.env.NEXT_IMAGE_UNOPTIMIZED === "true",
+    formats: ["image/avif", "image/webp"],
+    minimumCacheTTL: 86400,
     dangerouslyAllowLocalIP: true,
     remotePatterns: [
       {

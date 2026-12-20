@@ -341,8 +341,9 @@ export function Navbar({ recentSearches = [] }: { recentSearches?: string[] }) {
               <Image
                 src="/navbar_logo.png"
                 alt="GOshop — Official E-commerce Store for Tech Collectors and Developers"
-                width={340}
-                height={200}
+                width={176}
+                height={32}
+                sizes="180px"
                 priority
                 className="h-5 sm:h-8 w-auto object-contain"
               />
@@ -606,7 +607,7 @@ export function Navbar({ recentSearches = [] }: { recentSearches?: string[] }) {
                   onClick={() => setMegaMenuOpen(false)}
                   className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-[6px] text-sm font-medium whitespace-nowrap transition-colors font-heading shrink-0 ${
                     item.highlight
-                      ? "text-[#F26522] hover:bg-[#FFF0E8] font-semibold"
+                      ? "text-[#C2410C] hover:bg-[#FFF0E8] font-semibold"
                       : "text-[#262626] hover:text-[#007D9C] hover:bg-[#F5F5F5]"
                   }`}
                 >

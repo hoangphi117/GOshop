@@ -124,6 +124,7 @@ export function HeroBanner({
                     fill
                     sizes="(max-width: 1024px) 100vw, 67vw"
                     priority={idx === 0}
+                    fetchPriority={idx === 0 ? "high" : undefined}
                     className="object-cover"
                   />
                   <div className="absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-black/40 to-transparent pointer-events-none" />

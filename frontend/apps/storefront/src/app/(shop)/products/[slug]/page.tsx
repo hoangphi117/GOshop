@@ -79,7 +79,7 @@ export default async function ProductDetailPage({
       <div className="max-w-7xl mx-auto px-4 sm:px-6 space-y-4">
         <ProductViewTracker productUuid={product.uuid} />
         {/* Breadcrumb Navigation */}
-        <nav aria-label="Breadcrumb" className="flex items-center gap-2 text-xs text-[#737373]">
+        <nav aria-label="Breadcrumb" className="flex items-center gap-2 text-xs text-[#525252]">
           <Link href="/" className="hover:text-[#007D9C] transition-colors">
             Home
           </Link>
