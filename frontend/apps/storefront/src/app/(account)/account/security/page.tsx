@@ -3,13 +3,7 @@
 import React, { useState } from "react";
 import { useAuthStore } from "@/stores/auth-store";
 import { authFetch } from "@/lib/api";
-import {
-  Shield,
-  Lock,
-  Key,
-  Eye,
-  EyeOff,
-} from "lucide-react";
+import { Shield, Lock, Key, Eye, EyeOff } from "lucide-react";
 import { toast } from "sonner";
 
 export default function SecurityPage() {
@@ -81,7 +75,7 @@ export default function SecurityPage() {
       style={{ fontFamily: 'var(--font-body, "Nunito Sans", sans-serif)' }}
     >
       {/* Page Header & Security Status Banner */}
-      <div className="bg-white border border-[#E2E8F0] rounded-md p-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
           <h1
             className="text-2xl font-bold text-[#0F172A] tracking-tight"
@@ -90,7 +84,8 @@ export default function SecurityPage() {
             Password & Security
           </h1>
           <p className="text-sm text-[#64748B] mt-1">
-            Manage your authentication credentials and account security settings.
+            Manage your authentication credentials and account security
+            settings.
           </p>
         </div>
       </div>
@@ -114,11 +109,15 @@ export default function SecurityPage() {
         <form onSubmit={handleChangePassword} className="space-y-5 max-w-lg">
           {/* Current Password */}
           <div className="space-y-1.5">
-            <label className="block text-xs font-bold text-[#0F172A] uppercase tracking-wide">
+            <label
+              htmlFor="security-current-password"
+              className="block text-xs font-bold text-[#0F172A] uppercase tracking-wide"
+            >
               Current Password <span className="text-[#EF4444]">*</span>
             </label>
             <div className="relative">
               <input
+                id="security-current-password"
                 type={showCurrent ? "text" : "password"}
                 required
                 value={currentPassword}
@@ -142,11 +141,15 @@ export default function SecurityPage() {
 
           {/* New Password */}
           <div className="space-y-1.5">
-            <label className="block text-xs font-bold text-[#0F172A] uppercase tracking-wide">
+            <label
+              htmlFor="security-new-password"
+              className="block text-xs font-bold text-[#0F172A] uppercase tracking-wide"
+            >
               New Password <span className="text-[#EF4444]">*</span>
             </label>
             <div className="relative">
               <input
+                id="security-new-password"
                 type={showNew ? "text" : "password"}
                 required
                 value={newPassword}
@@ -170,11 +173,15 @@ export default function SecurityPage() {
 
           {/* Confirm New Password */}
           <div className="space-y-1.5">
-            <label className="block text-xs font-bold text-[#0F172A] uppercase tracking-wide">
+            <label
+              htmlFor="security-confirm-password"
+              className="block text-xs font-bold text-[#0F172A] uppercase tracking-wide"
+            >
               Confirm New Password <span className="text-[#EF4444]">*</span>
             </label>
             <div className="relative">
               <input
+                id="security-confirm-password"
                 type="password"
                 required
                 value={confirmPassword}

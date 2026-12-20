@@ -95,10 +95,7 @@ export function ReportReviewModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-fade-in">
-      <div
-        className="relative w-full max-w-lg bg-white rounded-md shadow-xl border border-[#E2E8F0] overflow-hidden"
-        onClick={(e) => e.stopPropagation()}
-      >
+      <div className="relative w-full max-w-lg bg-white rounded-md shadow-xl border border-[#E2E8F0] overflow-hidden">
         {/* Header */}
         <div className="p-5 border-b border-[#E2E8F0] flex items-center justify-between bg-[#F8FAFC]">
           <div className="flex items-center gap-3">
@@ -151,7 +148,7 @@ export function ReportReviewModal({
                     />
                     <div className="text-xs space-y-0.5">
                       <div className="font-bold text-[#0F172A]">{r.label}</div>
-                      <div className="text-[#64748B] text-[11px] leading-relaxed">
+                      <div className="text-[#64748B] text-sm leading-relaxed">
                         {r.description}
                       </div>
                     </div>
@@ -164,14 +161,15 @@ export function ReportReviewModal({
           {/* Details / Additional Comments */}
           <div className="space-y-1.5">
             <div className="flex items-center justify-between text-xs">
-              <label className="font-bold text-[#0F172A]">
+              <label htmlFor="report-review-details" className="font-bold text-[#0F172A]">
                 Additional Details <span className="text-[#64748B] font-normal">(Optional)</span>
               </label>
-              <span className="text-[11px] text-[#94A3B8] font-mono">
+              <span className="text-sm text-[#94A3B8] font-mono">
                 {details.length}/500
               </span>
             </div>
             <textarea
+              id="report-review-details"
               rows={3}
               maxLength={500}
               value={details}
@@ -182,7 +180,7 @@ export function ReportReviewModal({
           </div>
 
           {/* Guidelines Notice */}
-          <div className="p-3 rounded-md bg-amber-50 border border-amber-200/60 flex items-start gap-2 text-[11px] text-amber-900 leading-relaxed">
+          <div className="p-3 rounded-md bg-amber-50 border border-amber-200/60 flex items-start gap-2 text-sm text-amber-900 leading-relaxed">
             <ShieldAlert className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
             <span>
               False or malicious reporting violates our terms. All reports are investigated by our security team.

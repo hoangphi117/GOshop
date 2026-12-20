@@ -12,7 +12,7 @@ import {
   Star,
   ThumbsUp,
   MessageSquare,
-  Sparkles,
+  PenLine,
   Camera,
   CheckCircle2,
   ChevronLeft,
@@ -29,6 +29,8 @@ interface ProductReviewsSectionProps {
   productImageUrl?: string;
   initialSummary?: ReviewSummary | null;
   initialReviews?: Review[];
+  /** When true, omits outer card border/shadow so it merges cleanly into a parent surface. */
+  embedded?: boolean;
 }
 
 type FilterType = "all" | 5 | 4 | 3 | 2 | 1 | "comment" | "media";
@@ -39,6 +41,7 @@ export function ProductReviewsSection({
   productImageUrl,
   initialSummary,
   initialReviews = [],
+  embedded = false,
 }: ProductReviewsSectionProps) {
   const router = useRouter();
   const { accessToken } = useAuthStore();
@@ -336,7 +339,11 @@ export function ProductReviewsSection({
   return (
     <section
       id="customer-reviews"
-      className="bg-white border border-[#E2E8F0] rounded-md p-5 sm:p-6 shadow-xs space-y-6"
+      className={
+        embedded
+          ? "p-5 sm:p-6 space-y-6"
+          : "bg-white border border-[#E2E8F0] rounded-md p-5 sm:p-6 shadow-xs space-y-6"
+      }
     >
       {/* 1. Header & Rating Score Card with Filters */}
       <div className="space-y-4 pb-5 border-b border-[#E2E8F0]">
@@ -363,7 +370,7 @@ export function ProductReviewsSection({
               </>
             ) : (
               <>
-                <Sparkles className="w-3.5 h-3.5" />
+                <PenLine className="w-3.5 h-3.5" />
                 <span>Write a Review</span>
               </>
             )}
@@ -375,7 +382,7 @@ export function ProductReviewsSection({
           {/* Left: Rating X / 5.0 + Stars */}
           <div className="flex items-center gap-3 shrink-0 pr-0 md:pr-5 md:border-r border-[#E2E8F0]">
             <div className="flex items-baseline gap-1">
-              <span className="font-heading text-3xl font-extrabold text-[#0F172A] leading-none tracking-tight">
+              <span className="font-heading text-3xl font-semibold text-[#0F172A] leading-none tracking-tight">
                 {avgRating > 0 ? avgRating.toFixed(1) : "5.0"}
               </span>
               <span className="text-xs text-[#64748B] font-semibold">
@@ -396,7 +403,7 @@ export function ProductReviewsSection({
                   />
                 ))}
               </div>
-              <p className="text-[11px] text-[#64748B]">
+              <p className="text-sm text-[#64748B]">
                 {totalReviewsCount}{" "}
                 {totalReviewsCount === 1 ? "rating" : "ratings"}
               </p>
@@ -501,7 +508,7 @@ export function ProductReviewsSection({
                           {rev.reviewer_name || "Verified Buyer"}
                         </span>
                       </div>
-                      <p className="text-[11px] text-[#94A3B8] font-mono">
+                      <p className="text-sm text-[#94A3B8] font-mono">
                         {rev.created_at}
                       </p>
 
@@ -554,7 +561,9 @@ export function ProductReviewsSection({
                           alt={`Review photo ${i + 1}`}
                           className="w-full h-full object-cover rounded-sm"
                           onError={(e) => {
-                            (e.currentTarget as HTMLElement).parentElement?.classList.add("hidden");
+                            (
+                              e.currentTarget as HTMLElement
+                            ).parentElement?.classList.add("hidden");
                           }}
                         />
                       </button>
@@ -584,7 +593,7 @@ export function ProductReviewsSection({
 
                 {/* Review Footer: Helpful & Report */}
                 <div className="pt-2 border-t border-[#E2E8F0] flex items-center justify-between text-xs">
-                  <span className="text-[11px] text-[#94A3B8]">
+                  <span className="text-sm text-[#94A3B8]">
                     Was this review helpful?
                   </span>
 
@@ -709,7 +718,7 @@ export function ProductReviewsSection({
       ) : (
         /* Empty State */
         <div className="py-10 text-center space-y-3">
-          <div className="w-10 h-10 rounded-md bg-[#E0F7FC] text-[#007D9C] flex items-center justify-center mx-auto">
+          <div className="w-10 h-10  text-[#007D9C] flex items-center justify-center mx-auto">
             <MessageSquare className="w-5 h-5" />
           </div>
           <div>
@@ -737,7 +746,7 @@ export function ProductReviewsSection({
               disabled={checkingEligibility}
               className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md bg-[#007D9C] hover:bg-[#00657E] text-white text-xs font-semibold transition-colors shadow-xs cursor-pointer disabled:opacity-50"
             >
-              <Sparkles className="w-3.5 h-3.5" />
+              <PenLine className="w-3.5 h-3.5" />
               <span>Write the First Review</span>
             </button>
           )}
@@ -771,10 +780,17 @@ export function ProductReviewsSection({
       {/* Lightbox Modal */}
       {previewMediaUrl && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-xs"
-          onClick={() => setPreviewMediaUrl(null)}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Expanded media preview"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4"
         >
-          <div className="relative max-w-3xl max-h-[85vh]">
+          <div
+            aria-hidden="true"
+            onClick={() => setPreviewMediaUrl(null)}
+            className="fixed inset-0 bg-black/75 backdrop-blur-xs"
+          />
+          <div className="relative z-10 max-w-3xl max-h-[85vh]">
             <img
               src={previewMediaUrl}
               alt="Expanded preview"
@@ -782,6 +798,7 @@ export function ProductReviewsSection({
             />
             <button
               type="button"
+              aria-label="Close image preview"
               onClick={() => setPreviewMediaUrl(null)}
               className="absolute top-2 right-2 w-7 h-7 rounded-md bg-black/60 text-white flex items-center justify-center hover:bg-black/80 transition-colors cursor-pointer"
             >

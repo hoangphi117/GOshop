@@ -15,11 +15,23 @@ import {
   MoreHorizontal,
 } from 'lucide-react'
 import { toast } from 'sonner'
-import { DashboardHeader } from '@/components/layout/dashboard-header'
-import { Main } from '@/components/layout/main'
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
 import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
+import { Input } from '@/components/ui/input'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
 import {
   Table,
   TableBody,
@@ -28,25 +40,13 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select'
 import { ConfirmDialog } from '@/components/confirm-dialog'
-import { useAdminReviews, useReviewMutations } from './hooks/use-reviews'
+import { DashboardHeader } from '@/components/layout/dashboard-header'
+import { Main } from '@/components/layout/main'
 import { ReviewDetailModal } from './components/review-detail-modal'
 import { ReviewReplyDialog } from './components/review-reply-dialog'
 import { ReviewReportsDialog } from './components/review-reports-dialog'
+import { useAdminReviews, useReviewMutations } from './hooks/use-reviews'
 import type { AdminReview, ReviewStatus } from './types'
 
 export function Reviews() {
@@ -143,8 +143,8 @@ export function Reviews() {
       case 1:
         return (
           <Badge
-            variant="outline"
-            className="bg-emerald-50 text-emerald-700 border-emerald-300 dark:bg-emerald-950 dark:text-emerald-300 text-[11px]"
+            variant='outline'
+            className='border-emerald-300 bg-emerald-50 text-sm text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300'
           >
             Visible
           </Badge>
@@ -152,21 +152,24 @@ export function Reviews() {
       case 2:
         return (
           <Badge
-            variant="outline"
-            className="bg-zinc-100 text-zinc-700 border-zinc-300 dark:bg-zinc-800 dark:text-zinc-300 text-[11px]"
+            variant='outline'
+            className='border-zinc-300 bg-zinc-100 text-sm text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300'
           >
             Hidden
           </Badge>
         )
       case 3:
         return (
-          <Badge variant="destructive" className="flex items-center gap-1 text-[11px]">
-            <AlertTriangle className="h-3 w-3" />
+          <Badge
+            variant='destructive'
+            className='flex items-center gap-1 text-sm'
+          >
+            <AlertTriangle className='h-3 w-3' />
             Reported
           </Badge>
         )
       default:
-        return <Badge variant="secondary">Unknown</Badge>
+        return <Badge variant='secondary'>Unknown</Badge>
     }
   }
 
@@ -186,38 +189,42 @@ export function Reviews() {
     <>
       <DashboardHeader fixed />
 
-      <Main className="space-y-6">
+      <Main className='space-y-6'>
         {/* Page Title */}
-        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+        <div className='flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center'>
           <div>
-            <h1 className="text-2xl font-bold tracking-tight">
+            <h1 className='text-2xl font-bold tracking-tight'>
               Customer Reviews & Moderation
             </h1>
-            <p className="text-sm text-muted-foreground">
-              Monitor, moderate customer reviews, respond with store replies, and investigate flagged content.
+            <p className='text-sm text-muted-foreground'>
+              Monitor, moderate customer reviews, respond with store replies,
+              and investigate flagged content.
             </p>
           </div>
         </div>
 
         {/* Filters and Search Bar */}
-        <div className="flex flex-col md:flex-row gap-3 items-stretch md:items-center justify-between bg-card p-3 rounded-lg border shadow-sm">
-          <form onSubmit={handleSearchSubmit} className="flex gap-2 flex-1 max-w-md">
-            <div className="relative flex-1">
-              <SearchIcon className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+        <div className='flex flex-col items-stretch justify-between gap-3 rounded-lg border bg-card p-3 shadow-sm md:flex-row md:items-center'>
+          <form
+            onSubmit={handleSearchSubmit}
+            className='flex max-w-md flex-1 gap-2'
+          >
+            <div className='relative flex-1'>
+              <SearchIcon className='absolute top-2.5 left-2.5 h-4 w-4 text-muted-foreground' />
               <Input
-                type="text"
-                placeholder="Search reviews by keyword, user, or product..."
+                type='text'
+                placeholder='Search reviews by keyword, user, or product...'
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
-                className="pl-9 h-9"
+                className='h-9 pl-9'
               />
             </div>
-            <Button type="submit" size="sm" className="h-9">
+            <Button type='submit' size='sm' className='h-9'>
               Search
             </Button>
           </form>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className='flex flex-wrap items-center gap-2'>
             {/* Status Filter */}
             <Select
               value={selectedStatus}
@@ -226,14 +233,14 @@ export function Reviews() {
                 setPage(1)
               }}
             >
-              <SelectTrigger className="h-9 w-[130px] text-xs">
-                <SelectValue placeholder="Status" />
+              <SelectTrigger className='h-9 w-[130px] text-xs'>
+                <SelectValue placeholder='Status' />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="all">All Statuses</SelectItem>
-                <SelectItem value="1">Visible Only</SelectItem>
-                <SelectItem value="2">Hidden Only</SelectItem>
-                <SelectItem value="3">Reported Only</SelectItem>
+                <SelectItem value='all'>All Statuses</SelectItem>
+                <SelectItem value='1'>Visible Only</SelectItem>
+                <SelectItem value='2'>Hidden Only</SelectItem>
+                <SelectItem value='3'>Reported Only</SelectItem>
               </SelectContent>
             </Select>
 
@@ -245,89 +252,104 @@ export function Reviews() {
                 setPage(1)
               }}
             >
-              <SelectTrigger className="h-9 w-[120px] text-xs">
-                <SelectValue placeholder="Rating" />
+              <SelectTrigger className='h-9 w-[120px] text-xs'>
+                <SelectValue placeholder='Rating' />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="all">All Stars</SelectItem>
-                <SelectItem value="5">★★★★★ (5)</SelectItem>
-                <SelectItem value="4">★★★★☆ (4)</SelectItem>
-                <SelectItem value="3">★★★☆☆ (3)</SelectItem>
-                <SelectItem value="2">★★☆☆☆ (2)</SelectItem>
-                <SelectItem value="1">★☆☆☆☆ (1)</SelectItem>
+                <SelectItem value='all'>All Stars</SelectItem>
+                <SelectItem value='5'>★★★★★ (5)</SelectItem>
+                <SelectItem value='4'>★★★★☆ (4)</SelectItem>
+                <SelectItem value='3'>★★★☆☆ (3)</SelectItem>
+                <SelectItem value='2'>★★☆☆☆ (2)</SelectItem>
+                <SelectItem value='1'>★☆☆☆☆ (1)</SelectItem>
               </SelectContent>
             </Select>
 
             {/* Sort Order */}
             <Button
-              variant="outline"
-              size="sm"
-              className="h-9 text-xs flex items-center gap-1"
+              variant='outline'
+              size='sm'
+              className='flex h-9 items-center gap-1 text-xs'
               onClick={() => {
                 setSelectedSort((prev) => (prev === 'desc' ? 'asc' : 'desc'))
                 setPage(1)
               }}
             >
-              <ArrowUpDown className="h-3.5 w-3.5" />
+              <ArrowUpDown className='h-3.5 w-3.5' />
               {selectedSort === 'desc' ? 'Newest First' : 'Oldest First'}
             </Button>
 
             {/* Reset */}
-            {(activeSearch || selectedStatus !== 'all' || selectedRating !== 'all') && (
+            {(activeSearch ||
+              selectedStatus !== 'all' ||
+              selectedRating !== 'all') && (
               <Button
-                variant="ghost"
-                size="sm"
-                className="h-9 text-xs text-muted-foreground"
+                variant='ghost'
+                size='sm'
+                className='h-9 text-xs text-muted-foreground'
                 onClick={handleResetFilters}
               >
-                <RotateCcw className="h-3.5 w-3.5 mr-1" /> Reset
+                <RotateCcw className='mr-1 h-3.5 w-3.5' /> Reset
               </Button>
             )}
           </div>
         </div>
 
         {/* Reviews Data Table */}
-        <div className="rounded-lg border bg-card shadow-sm overflow-hidden">
+        <div className='overflow-hidden rounded-lg border bg-card shadow-sm'>
           <Table>
             <TableHeader>
-              <TableRow className="bg-muted/40">
-                <TableHead className="w-[180px]">Customer</TableHead>
-                <TableHead className="w-[200px]">Product</TableHead>
-                <TableHead className="w-[100px]">Rating</TableHead>
+              <TableRow className='bg-muted/40'>
+                <TableHead className='w-[180px]'>Customer</TableHead>
+                <TableHead className='w-[200px]'>Product</TableHead>
+                <TableHead className='w-[100px]'>Rating</TableHead>
                 <TableHead>Review Content</TableHead>
-                <TableHead className="w-[100px] text-center">Status</TableHead>
-                <TableHead className="w-[110px] text-center">Store Reply</TableHead>
-                <TableHead className="w-[110px]">Date</TableHead>
-                <TableHead className="w-[80px] text-right">Actions</TableHead>
+                <TableHead className='w-[100px] text-center'>Status</TableHead>
+                <TableHead className='w-[110px] text-center'>
+                  Store Reply
+                </TableHead>
+                <TableHead className='w-[110px]'>Date</TableHead>
+                <TableHead className='w-[80px] text-right'>Actions</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {isLoading ? (
                 <TableRow>
-                  <TableCell colSpan={8} className="text-center py-10 text-muted-foreground text-sm">
+                  <TableCell
+                    colSpan={8}
+                    className='py-10 text-center text-sm text-muted-foreground'
+                  >
                     Loading reviews data...
                   </TableCell>
                 </TableRow>
               ) : reviews.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={8} className="text-center py-12 text-muted-foreground">
-                    <div className="flex flex-col items-center justify-center space-y-2">
-                      <MessageSquare className="h-8 w-8 text-muted-foreground/60" />
-                      <p className="font-medium text-sm">No reviews found</p>
-                      <p className="text-xs">Try adjusting your filters or search query.</p>
+                  <TableCell
+                    colSpan={8}
+                    className='py-12 text-center text-muted-foreground'
+                  >
+                    <div className='flex flex-col items-center justify-center space-y-2'>
+                      <MessageSquare className='h-8 w-8 text-muted-foreground/60' />
+                      <p className='text-sm font-medium'>No reviews found</p>
+                      <p className='text-xs'>
+                        Try adjusting your filters or search query.
+                      </p>
                     </div>
                   </TableCell>
                 </TableRow>
               ) : (
                 reviews.map((r) => (
-                  <TableRow key={r.uuid} className="hover:bg-muted/30 transition">
+                  <TableRow
+                    key={r.uuid}
+                    className='transition hover:bg-muted/30'
+                  >
                     {/* Customer */}
                     <TableCell>
-                      <div className="space-y-0.5">
-                        <div className="font-medium text-xs text-foreground truncate max-w-[160px]">
+                      <div className='space-y-0.5'>
+                        <div className='max-w-[160px] truncate text-xs font-medium text-foreground'>
                           {r.reviewer_name}
                         </div>
-                        <div className="text-[11px] text-muted-foreground truncate max-w-[160px]">
+                        <div className='max-w-[160px] truncate text-sm text-muted-foreground'>
                           {r.reviewer_email}
                         </div>
                       </div>
@@ -335,43 +357,56 @@ export function Reviews() {
 
                     {/* Product */}
                     <TableCell>
-                      <div className="font-medium text-xs text-foreground line-clamp-2 max-w-[180px]">
+                      <div className='line-clamp-2 max-w-[180px] text-xs font-medium text-foreground'>
                         {r.product_name}
                       </div>
                     </TableCell>
 
                     {/* Rating */}
                     <TableCell>
-                      <div className="flex items-center gap-1">
-                        <Star className="h-3.5 w-3.5 fill-amber-500 text-amber-500" />
-                        <span className="font-bold text-xs">{r.rating}</span>
-                        <span className="text-[10px] text-muted-foreground">/5</span>
+                      <div className='flex items-center gap-1'>
+                        <Star className='h-3.5 w-3.5 fill-amber-500 text-amber-500' />
+                        <span className='text-xs font-bold'>{r.rating}</span>
+                        <span className='text-[10px] text-muted-foreground'>
+                          /5
+                        </span>
                       </div>
                     </TableCell>
 
                     {/* Review Content & Media */}
                     <TableCell>
-                      <div className="space-y-1 max-w-[340px]">
-                        {r.title && <div className="font-semibold text-xs text-foreground line-clamp-1">{r.title}</div>}
-                        {r.comment && <div className="text-xs text-muted-foreground line-clamp-2">{r.comment}</div>}
-                        
-                        <div className="flex items-center gap-2 pt-0.5">
+                      <div className='max-w-[340px] space-y-1'>
+                        {r.title && (
+                          <div className='line-clamp-1 text-xs font-semibold text-foreground'>
+                            {r.title}
+                          </div>
+                        )}
+                        {r.comment && (
+                          <div className='line-clamp-2 text-xs text-muted-foreground'>
+                            {r.comment}
+                          </div>
+                        )}
+
+                        <div className='flex items-center gap-2 pt-0.5'>
                           {r.images && r.images.length > 0 && (
-                            <Badge variant="outline" className="text-[10px] h-4 py-0 px-1 gap-1 text-muted-foreground">
-                              <ImageIcon className="h-2.5 w-2.5" />
+                            <Badge
+                              variant='outline'
+                              className='h-4 gap-1 px-1 py-0 text-[10px] text-muted-foreground'
+                            >
+                              <ImageIcon className='h-2.5 w-2.5' />
                               {r.images.length}
                             </Badge>
                           )}
                           {r.report_count > 0 && (
                             <button
-                              type="button"
+                              type='button'
                               onClick={() => {
                                 setReportsReview(r)
                                 setReportsDialogOpen(true)
                               }}
-                              className="inline-flex items-center gap-1 text-[10px] font-bold text-destructive hover:underline"
+                              className='inline-flex items-center gap-1 text-[10px] font-bold text-destructive hover:underline'
                             >
-                              <AlertTriangle className="h-3 w-3" />
+                              <AlertTriangle className='h-3 w-3' />
                               {r.report_count} reports
                             </button>
                           )}
@@ -380,44 +415,55 @@ export function Reviews() {
                     </TableCell>
 
                     {/* Status Badge */}
-                    <TableCell className="text-center">{getStatusBadge(r.status)}</TableCell>
+                    <TableCell className='text-center'>
+                      {getStatusBadge(r.status)}
+                    </TableCell>
 
                     {/* Store Reply status */}
-                    <TableCell className="text-center">
+                    <TableCell className='text-center'>
                       {r.reply ? (
                         <Badge
-                          variant="secondary"
-                          className="bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950 dark:text-blue-300 text-[10px] inline-flex items-center gap-1"
+                          variant='secondary'
+                          className='inline-flex items-center gap-1 border-blue-200 bg-blue-50 text-[10px] text-blue-700 dark:bg-blue-950 dark:text-blue-300'
                         >
-                          <CheckCircle2 className="h-2.5 w-2.5" />
+                          <CheckCircle2 className='h-2.5 w-2.5' />
                           Replied
                         </Badge>
                       ) : (
-                        <span className="text-[11px] text-muted-foreground italic">No reply</span>
+                        <span className='text-sm text-muted-foreground italic'>
+                          No reply
+                        </span>
                       )}
                     </TableCell>
 
                     {/* Date */}
-                    <TableCell className="text-xs text-muted-foreground whitespace-nowrap">
+                    <TableCell className='text-xs whitespace-nowrap text-muted-foreground'>
                       {formatDate(r.created_at)}
                     </TableCell>
 
                     {/* Actions Menu */}
-                    <TableCell className="text-right">
+                    <TableCell className='text-right'>
                       <DropdownMenu>
                         <DropdownMenuTrigger asChild>
-                          <Button variant="ghost" size="sm" className="h-8 w-8 p-0">
-                            <MoreHorizontal className="h-4 w-4" />
+                          <Button
+                            variant='ghost'
+                            size='sm'
+                            className='h-8 w-8 p-0'
+                          >
+                            <MoreHorizontal className='h-4 w-4' />
                           </Button>
                         </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end" className="w-44 text-xs">
+                        <DropdownMenuContent
+                          align='end'
+                          className='w-44 text-xs'
+                        >
                           <DropdownMenuItem
                             onClick={() => {
                               setDetailReview(r)
                               setDetailModalOpen(true)
                             }}
                           >
-                            <Eye className="mr-2 h-3.5 w-3.5" />
+                            <Eye className='mr-2 h-3.5 w-3.5' />
                             View Details
                           </DropdownMenuItem>
 
@@ -427,19 +473,21 @@ export function Reviews() {
                               setReplyDialogOpen(true)
                             }}
                           >
-                            <MessageSquareReply className="mr-2 h-3.5 w-3.5 text-primary" />
+                            <MessageSquareReply className='mr-2 h-3.5 w-3.5 text-primary' />
                             {r.reply ? 'Edit Reply' : 'Post Reply'}
                           </DropdownMenuItem>
 
-                          <DropdownMenuItem onClick={() => handleToggleStatus(r)}>
+                          <DropdownMenuItem
+                            onClick={() => handleToggleStatus(r)}
+                          >
                             {r.status === 1 ? (
                               <>
-                                <EyeOff className="mr-2 h-3.5 w-3.5" />
+                                <EyeOff className='mr-2 h-3.5 w-3.5' />
                                 Hide Review
                               </>
                             ) : (
                               <>
-                                <Eye className="mr-2 h-3.5 w-3.5 text-emerald-600" />
+                                <Eye className='mr-2 h-3.5 w-3.5 text-emerald-600' />
                                 Show Review
                               </>
                             )}
@@ -451,9 +499,9 @@ export function Reviews() {
                                 setReportsReview(r)
                                 setReportsDialogOpen(true)
                               }}
-                              className="text-destructive focus:text-destructive"
+                              className='text-destructive focus:text-destructive'
                             >
-                              <AlertTriangle className="mr-2 h-3.5 w-3.5" />
+                              <AlertTriangle className='mr-2 h-3.5 w-3.5' />
                               View Reports ({r.report_count})
                             </DropdownMenuItem>
                           )}
@@ -465,9 +513,9 @@ export function Reviews() {
                               setDeleteReview(r)
                               setDeleteConfirmOpen(true)
                             }}
-                            className="text-destructive focus:text-destructive"
+                            className='text-destructive focus:text-destructive'
                           >
-                            <Trash2 className="mr-2 h-3.5 w-3.5" />
+                            <Trash2 className='mr-2 h-3.5 w-3.5' />
                             Force Delete
                           </DropdownMenuItem>
                         </DropdownMenuContent>
@@ -481,26 +529,32 @@ export function Reviews() {
 
           {/* Pagination */}
           {pagination && (pagination.total_pages ?? 1) > 1 && (
-            <div className="flex items-center justify-between px-4 py-3 border-t text-xs text-muted-foreground bg-muted/20">
+            <div className='flex items-center justify-between border-t bg-muted/20 px-4 py-3 text-xs text-muted-foreground'>
               <div>
-                Showing page <span className="font-medium text-foreground">{page}</span> of{' '}
-                <span className="font-medium text-foreground">{pagination.total_pages}</span> ({pagination.total_records ?? 0} total reviews)
+                Showing page{' '}
+                <span className='font-medium text-foreground'>{page}</span> of{' '}
+                <span className='font-medium text-foreground'>
+                  {pagination.total_pages}
+                </span>{' '}
+                ({pagination.total_records ?? 0} total reviews)
               </div>
-              <div className="flex items-center gap-2">
+              <div className='flex items-center gap-2'>
                 <Button
-                  variant="outline"
-                  size="sm"
-                  className="h-7 text-xs"
+                  variant='outline'
+                  size='sm'
+                  className='h-7 text-xs'
                   onClick={() => setPage((p) => Math.max(p - 1, 1))}
                   disabled={page <= 1}
                 >
                   Previous
                 </Button>
                 <Button
-                  variant="outline"
-                  size="sm"
-                  className="h-7 text-xs"
-                  onClick={() => setPage((p) => Math.min(p + 1, pagination.total_pages ?? 1))}
+                  variant='outline'
+                  size='sm'
+                  className='h-7 text-xs'
+                  onClick={() =>
+                    setPage((p) => Math.min(p + 1, pagination.total_pages ?? 1))
+                  }
                   disabled={page >= (pagination.total_pages ?? 1)}
                 >
                   Next
@@ -545,9 +599,9 @@ export function Reviews() {
       <ConfirmDialog
         open={deleteConfirmOpen}
         onOpenChange={setDeleteConfirmOpen}
-        title="Permanently Delete Review"
+        title='Permanently Delete Review'
         desc={`Are you sure you want to permanently delete the review by "${deleteReview?.reviewer_name}"? This will delete the review and all uploaded media files.`}
-        confirmText="Delete"
+        confirmText='Delete'
         destructive
         handleConfirm={handleConfirmDelete}
         isLoading={forceDeleteReview.isPending}

@@ -295,7 +295,7 @@ function ResetPasswordForm() {
                     </button>
                   </div>
                   {fieldErrors.newPassword && (
-                    <p className="text-[11px] font-medium text-rose-600 flex items-center gap-1 mt-0.5">
+                    <p className="text-sm font-medium text-rose-600 flex items-center gap-1 mt-0.5">
                       <AlertCircle className="w-3 h-3 shrink-0" />
                       <span>{fieldErrors.newPassword}</span>
                     </p>
@@ -333,7 +333,7 @@ function ResetPasswordForm() {
                     />
                   </div>
                   {fieldErrors.confirmPassword && (
-                    <p className="text-[11px] font-medium text-rose-600 flex items-center gap-1 mt-0.5">
+                    <p className="text-sm font-medium text-rose-600 flex items-center gap-1 mt-0.5">
                       <AlertCircle className="w-3 h-3 shrink-0" />
                       <span>{fieldErrors.confirmPassword}</span>
                     </p>

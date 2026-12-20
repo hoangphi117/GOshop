@@ -388,7 +388,7 @@ export function ReturnDetailModal({
                   <h3 className="text-xs sm:text-sm font-bold text-[#0F172A] font-heading">
                     Return Reason & Description
                   </h3>
-                  <span className="text-[11px] text-[#64748B]">
+                  <span className="text-sm text-[#64748B]">
                     {formatDateTime(data.created_at)}
                   </span>
                 </div>
@@ -404,7 +404,7 @@ export function ReturnDetailModal({
                       <span className="font-semibold text-[#0F172A]">
                         Attached Proof Files
                       </span>
-                      <span className="text-[11px] text-[#64748B]">
+                      <span className="text-sm text-[#64748B]">
                         {data.images?.length || 0} images
                         {data.video_url ? " + 1 video" : ""}
                       </span>
@@ -521,11 +521,12 @@ export function ReturnDetailModal({
                         </div>
 
                         <div className="space-y-1">
-                          <label className="text-xs font-semibold text-[#0F172A]">
+                          <label htmlFor="return-shipping-code" className="text-xs font-semibold text-[#0F172A]">
                             Waybill / Tracking Number{" "}
                             <span className="text-rose-500">*</span>
                           </label>
                           <input
+                            id="return-shipping-code"
                             type="text"
                             required
                             value={shippingCode}
@@ -537,10 +538,11 @@ export function ReturnDetailModal({
                       </div>
 
                       <div className="space-y-1">
-                        <label className="text-xs font-semibold text-[#0F172A]">
+                        <label htmlFor="return-shipping-note" className="text-xs font-semibold text-[#0F172A]">
                           Shipping Note (Optional)
                         </label>
                         <input
+                          id="return-shipping-note"
                           type="text"
                           value={shippingNote}
                           onChange={(e) => setShippingNote(e.target.value)}
@@ -596,10 +598,11 @@ export function ReturnDetailModal({
                     className="space-y-3 pt-1"
                   >
                     <div className="space-y-1">
-                      <label className="text-xs font-semibold text-[#0F172A]">
+                      <label htmlFor="return-bank-name" className="text-xs font-semibold text-[#0F172A]">
                         Bank Name
                       </label>
                       <input
+                        id="return-bank-name"
                         type="text"
                         list="edit-vietnam-banks"
                         required
@@ -617,10 +620,11 @@ export function ReturnDetailModal({
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <div className="space-y-1">
-                        <label className="text-xs font-semibold text-[#0F172A]">
+                        <label htmlFor="return-bank-account" className="text-xs font-semibold text-[#0F172A]">
                           Account Number
                         </label>
                         <input
+                          id="return-bank-account"
                           type="text"
                           required
                           value={editBankAccount}
@@ -631,10 +635,11 @@ export function ReturnDetailModal({
                       </div>
 
                       <div className="space-y-1">
-                        <label className="text-xs font-semibold text-[#0F172A]">
+                        <label htmlFor="return-bank-account-name" className="text-xs font-semibold text-[#0F172A]">
                           Beneficiary Name
                         </label>
                         <input
+                          id="return-bank-account-name"
                           type="text"
                           required
                           value={editBankAccountName}
@@ -704,12 +709,12 @@ export function ReturnDetailModal({
                             <span className="font-semibold text-[#0F172A]">
                               {evt.status_text || evt.status}
                             </span>
-                            <span className="text-[11px] text-[#64748B]">
+                            <span className="text-sm text-[#64748B]">
                               {formatDateTime(evt.created_at)}
                             </span>
                           </div>
                           {evt.note && (
-                            <p className="text-[11px] text-[#64748B]">
+                            <p className="text-sm text-[#64748B]">
                               {evt.note}
                             </p>
                           )}
@@ -740,6 +745,7 @@ export function ReturnDetailModal({
 
                       <input
                         type="text"
+                        aria-label="Optional cancellation note"
                         value={cancelReason}
                         onChange={(e) => setCancelReason(e.target.value)}
                         placeholder="Optional cancellation note..."

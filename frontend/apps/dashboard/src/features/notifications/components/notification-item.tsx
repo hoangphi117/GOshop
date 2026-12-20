@@ -1,4 +1,5 @@
 import { formatDistanceToNow } from 'date-fns'
+import { useNavigate } from '@tanstack/react-router'
 import {
   AlertTriangle,
   Bell,
@@ -8,9 +9,11 @@ import {
   RotateCcw,
   Trash2,
 } from 'lucide-react'
-import { useNavigate } from '@tanstack/react-router'
 import { cn } from '@/lib/utils'
-import { useDeleteNotification, useMarkAsRead } from '../hooks/use-notifications'
+import {
+  useDeleteNotification,
+  useMarkAsRead,
+} from '../hooks/use-notifications'
 import type { NotificationDTO } from '../types'
 
 interface NotificationItemProps {
@@ -18,7 +21,10 @@ interface NotificationItemProps {
   onClosePopover?: () => void
 }
 
-export function NotificationItem({ notification, onClosePopover }: NotificationItemProps) {
+export function NotificationItem({
+  notification,
+  onClosePopover,
+}: NotificationItemProps) {
   const navigate = useNavigate()
   const markAsRead = useMarkAsRead()
   const deleteMutation = useDeleteNotification()
@@ -33,19 +39,25 @@ export function NotificationItem({ notification, onClosePopover }: NotificationI
     }
     if (t.includes('return')) {
       return {
-        icon: <RotateCcw className='size-4 text-amber-600 dark:text-amber-400' />,
+        icon: (
+          <RotateCcw className='size-4 text-amber-600 dark:text-amber-400' />
+        ),
         bg: 'bg-amber-500/10 border-amber-500/20',
       }
     }
     if (t.includes('stock') || t.includes('inventory')) {
       return {
-        icon: <AlertTriangle className='size-4 text-rose-600 dark:text-rose-400' />,
+        icon: (
+          <AlertTriangle className='size-4 text-rose-600 dark:text-rose-400' />
+        ),
         bg: 'bg-rose-500/10 border-rose-500/20',
       }
     }
     if (t.includes('review')) {
       return {
-        icon: <MessageSquare className='size-4 text-cyan-600 dark:text-cyan-400' />,
+        icon: (
+          <MessageSquare className='size-4 text-cyan-600 dark:text-cyan-400' />
+        ),
         bg: 'bg-cyan-500/10 border-cyan-500/20',
       }
     }
@@ -98,7 +110,9 @@ export function NotificationItem({ notification, onClosePopover }: NotificationI
 
   const timeAgo = (() => {
     try {
-      return formatDistanceToNow(new Date(notification.created_at), { addSuffix: true })
+      return formatDistanceToNow(new Date(notification.created_at), {
+        addSuffix: true,
+      })
     } catch {
       return 'just now'
     }
@@ -111,14 +125,14 @@ export function NotificationItem({ notification, onClosePopover }: NotificationI
     <div
       onClick={handleClick}
       className={cn(
-        'group relative flex cursor-pointer items-start gap-3 p-3.5 transition-all text-left border-b border-border/40 last:border-b-0 hover:bg-muted/50',
+        'group relative flex cursor-pointer items-start gap-3 border-b border-border/40 p-3.5 text-left transition-all last:border-b-0 hover:bg-muted/50',
         !notification.is_read ? 'bg-primary/5 hover:bg-primary/10' : 'bg-card'
       )}
     >
       {/* Squircle visual icon badge */}
       <div
         className={cn(
-          'size-9 rounded-2xl flex items-center justify-center shrink-0 border transition-transform group-hover:scale-105',
+          'flex size-9 shrink-0 items-center justify-center rounded-2xl border transition-transform group-hover:scale-105',
           visual.bg
         )}
       >
@@ -131,21 +145,25 @@ export function NotificationItem({ notification, onClosePopover }: NotificationI
           <h4
             className={cn(
               'truncate text-xs text-foreground',
-              !notification.is_read ? 'font-bold' : 'font-medium text-foreground/80'
+              !notification.is_read
+                ? 'font-bold'
+                : 'font-medium text-foreground/80'
             )}
           >
             {notification.title}
           </h4>
-          <span className='shrink-0 text-[10px] text-muted-foreground font-medium'>{timeAgo}</span>
+          <span className='shrink-0 text-[10px] font-medium text-muted-foreground'>
+            {timeAgo}
+          </span>
         </div>
 
-        <p className='line-clamp-2 text-[11px] text-muted-foreground leading-relaxed'>
+        <p className='line-clamp-2 text-sm leading-relaxed text-muted-foreground'>
           {notification.body}
         </p>
 
         {orderNumber ? (
-          <div className='pt-1 flex items-center gap-1.5 text-[10px] text-muted-foreground font-mono'>
-            <span className='px-1.5 py-0.5 rounded bg-muted text-foreground/80 font-bold'>
+          <div className='flex items-center gap-1.5 pt-1 font-mono text-[10px] text-muted-foreground'>
+            <span className='rounded bg-muted px-1.5 py-0.5 font-bold text-foreground/80'>
               #{orderNumber}
             </span>
           </div>
@@ -153,19 +171,19 @@ export function NotificationItem({ notification, onClosePopover }: NotificationI
       </div>
 
       {/* Right indicators & quick actions */}
-      <div className='flex flex-col items-end gap-1.5 shrink-0 pt-0.5'>
+      <div className='flex shrink-0 flex-col items-end gap-1.5 pt-0.5'>
         {!notification.is_read ? (
           <span className='size-2 rounded-full bg-primary shadow-xs' />
         ) : (
           <span className='size-2' />
         )}
 
-        <div className='opacity-0 group-hover:opacity-100 flex items-center gap-1 transition-opacity'>
+        <div className='flex items-center gap-1 opacity-0 transition-opacity group-hover:opacity-100'>
           {!notification.is_read ? (
             <button
               type='button'
               onClick={handleMarkRead}
-              className='p-1 rounded-lg hover:bg-primary/10 text-primary transition-colors cursor-pointer'
+              className='cursor-pointer rounded-lg p-1 text-primary transition-colors hover:bg-primary/10'
               title='Mark as read'
             >
               <Check className='size-3' />
@@ -175,7 +193,7 @@ export function NotificationItem({ notification, onClosePopover }: NotificationI
           <button
             type='button'
             onClick={handleDelete}
-            className='p-1 rounded-lg hover:bg-rose-500/10 text-rose-500 transition-colors cursor-pointer'
+            className='cursor-pointer rounded-lg p-1 text-rose-500 transition-colors hover:bg-rose-500/10'
             title='Delete notification'
           >
             <Trash2 className='size-3' />

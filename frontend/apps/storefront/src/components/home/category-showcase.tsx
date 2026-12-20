@@ -39,66 +39,64 @@ export function CategoryShowcase({ categories = [] }: CategoryShowcaseProps) {
   return (
     <section
       id="categories"
-      aria-labelledby="categories-heading"
-      className="max-w-7xl mx-auto px-4 sm:px-6 mb-12 sm:mb-16"
+      aria-label="Shop by Category"
+      className="w-full max-w-7xl mx-auto px-4 sm:px-6 mb-4"
     >
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-end gap-3 mb-6">
-        <div>
-          <span className="text-xs font-bold text-[#007D9C] uppercase tracking-wider font-heading">
-            Curated Hardware & Merch
-          </span>
+      <div className="bg-white rounded-md px-3 py-3 sm:px-4 sm:py-3.5">
+        <div className="flex items-center justify-between gap-3 mb-2.5">
           <h2
             id="categories-heading"
-            className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight font-heading mt-0.5"
+            className="text-lg sm:text-xl font-medium text-[#262626] tracking-tight font-heading"
           >
             Categories
           </h2>
+          <Link
+            href="/products"
+            className="text-[#007D9C] hover:text-[#00637C] font-semibold text-sm inline-flex items-center gap-1 font-heading transition-colors"
+          >
+            <span>View all</span>
+            <ArrowRight className="w-4 h-4" aria-hidden="true" />
+          </Link>
         </div>
-        <Link
-          href="/products"
-          className="text-[#007D9C] hover:text-[#00637C] font-bold text-sm flex items-center gap-1.5 font-heading"
-        >
-          <span>Shop All</span>
-          <ArrowRight className="w-4 h-4" aria-hidden="true" />
-        </Link>
-      </div>
 
-      <div className="grid grid-cols-3 sm:grid-cols-4 lg:grid-cols-8 gap-2.5 sm:gap-3">
-        {categories.map((cat) => {
-          const catImage = cat.image_url || CATEGORY_IMAGE_MAP[cat.slug] || null;
+        {/* Single-row quick category shortcut strip (GearVN retail rhythm) */}
+        <div className="flex lg:grid lg:grid-cols-8 gap-2 sm:gap-2.5 overflow-x-auto custom-scrollbar pb-1 lg:pb-0">
+          {categories.map((cat) => {
+            const catImage =
+              cat.image_url || CATEGORY_IMAGE_MAP[cat.slug] || null;
+            const displayName = cat.category_name || cat.name || cat.slug;
 
-          const displayName = cat.category_name || cat.name || cat.slug;
+            return (
+              <Link
+                key={cat.uuid || cat.slug}
+                href={`/products?category=${cat.slug}`}
+                className="group shrink-0 w-[92px] sm:w-[104px] lg:w-auto flex flex-col items-center text-center rounded-lg p-2 border border-transparent hover:border-[#E5E5E5] hover:bg-[#FAFAFA] transition-colors"
+                title={cat.description || displayName}
+              >
+                <div className="relative w-14 h-14 sm:w-16 sm:h-16 rounded-lg bg-[#F5F5F5] overflow-hidden flex items-center justify-center mb-1.5">
+                  {catImage ? (
+                    <Image
+                      src={catImage}
+                      alt=""
+                      fill
+                      sizes="64px"
+                      className="object-cover"
+                    />
+                  ) : (
+                    <Package
+                      className="w-6 h-6 text-[#007D9C]/50"
+                      aria-hidden="true"
+                    />
+                  )}
+                </div>
 
-          return (
-            <Link
-              key={cat.uuid || cat.slug}
-              href={`/products?category=${cat.slug}`}
-              className="group bg-white rounded-md border border-slate-200/90 hover:border-[#007D9C] hover:shadow-md transition-all overflow-hidden shadow-xs flex flex-col"
-              title={cat.description || displayName}
-            >
-              <div className="relative w-full aspect-square bg-gradient-to-br from-[#E6F7FB] to-slate-50 overflow-hidden border-b border-slate-100 flex items-center justify-center">
-                {catImage ? (
-                  <Image
-                    src={catImage}
-                    alt=""
-                    fill
-                    sizes="(max-width: 640px) 33vw, (max-width: 1024px) 25vw, 150px"
-                    className="object-cover"
-                  />
-                ) : (
-                  <Package
-                    className="w-6 h-6 text-[#007D9C]/40"
-                    aria-hidden="true"
-                  />
-                )}
-              </div>
-
-              <h3 className="px-2 py-2 text-[11px] sm:text-xs font-bold text-slate-800 text-center leading-tight line-clamp-2 min-h-[2.5rem] font-heading group-hover:text-[#007D9C]">
-                {displayName}
-              </h3>
-            </Link>
-          );
-        })}
+                <span className="text-xs sm:text-[13px] font-semibold text-[#262626] leading-snug line-clamp-2 font-heading group-hover:text-[#007D9C] transition-colors">
+                  {displayName}
+                </span>
+              </Link>
+            );
+          })}
+        </div>
       </div>
     </section>
   );

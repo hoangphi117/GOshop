@@ -373,7 +373,7 @@ export function RequestReturnModal({
                 Detailed Explanation <span className="text-[#DC2626]">*</span>
               </label>
 
-              <span className="text-[11px] text-[#64748B]">
+              <span className="text-sm text-[#64748B]">
                 {detailedReason.length}/1000
               </span>
             </div>
@@ -401,12 +401,12 @@ export function RequestReturnModal({
             />
 
             {fieldErrors.detailedReason ? (
-              <p className="text-[11px] text-[#DC2626] flex items-center gap-1">
+              <p className="text-sm text-[#DC2626] flex items-center gap-1">
                 <AlertCircle className="w-3 h-3 shrink-0" />
                 {fieldErrors.detailedReason}
               </p>
             ) : (
-              <p className="text-[11px] text-[#64748B]">
+              <p className="text-sm text-[#64748B]">
                 Minimum 10 characters required.
               </p>
             )}
@@ -429,7 +429,7 @@ export function RequestReturnModal({
                   <span className="text-[#DC2626]">*</span>
                 </h3>
 
-                <p className="text-[11px] text-[#64748B] mt-0.5 leading-relaxed">
+                <p className="text-sm text-[#64748B] mt-0.5 leading-relaxed">
                   Required. Enter your bank details so that the refund payout
                   can be credited once approved.
                 </p>
@@ -469,7 +469,7 @@ export function RequestReturnModal({
                 />
 
                 {fieldErrors.bankName && (
-                  <p className="text-[11px] text-[#DC2626] flex items-center gap-1">
+                  <p className="text-sm text-[#DC2626] flex items-center gap-1">
                     <AlertCircle className="w-3 h-3 shrink-0" />
                     {fieldErrors.bankName}
                   </p>
@@ -513,7 +513,7 @@ export function RequestReturnModal({
                 />
 
                 {fieldErrors.bankAccount && (
-                  <p className="text-[11px] text-[#DC2626] flex items-center gap-1">
+                  <p className="text-sm text-[#DC2626] flex items-center gap-1">
                     <AlertCircle className="w-3 h-3 shrink-0" />
                     {fieldErrors.bankAccount}
                   </p>
@@ -551,7 +551,7 @@ export function RequestReturnModal({
                 />
 
                 {fieldErrors.bankAccountName && (
-                  <p className="text-[11px] text-[#DC2626] flex items-center gap-1">
+                  <p className="text-sm text-[#DC2626] flex items-center gap-1">
                     <AlertCircle className="w-3 h-3 shrink-0" />
                     {fieldErrors.bankAccountName}
                   </p>
@@ -571,14 +571,14 @@ export function RequestReturnModal({
                   Proof Photos & Video <span className="text-[#DC2626]">*</span>
                 </label>
 
-                <p className="text-[11px] text-[#64748B] mt-0.5">
+                <p className="text-sm text-[#64748B] mt-0.5">
                   At least 1 photo or video required (Up to 5 images and 1
                   video)
                 </p>
               </div>
 
               <span
-                className={`text-[11px] font-semibold ${
+                className={`text-sm font-semibold ${
                   previews.length === 0 ? "text-[#DC2626]" : "text-[#007D9C]"
                 }`}
               >
@@ -641,7 +641,7 @@ export function RequestReturnModal({
 
             {/* Inline Proof Error */}
             {fieldErrors.proofs && (
-              <p className="text-[11px] text-[#DC2626] flex items-center gap-1">
+              <p className="text-sm text-[#DC2626] flex items-center gap-1">
                 <AlertCircle className="w-3 h-3 shrink-0" />
                 {fieldErrors.proofs}
               </p>

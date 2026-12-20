@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
-import { ArrowLeft, Sparkles, Star } from "lucide-react";
+import { ArrowLeft, Compass, Star } from "lucide-react";
 import { authFetch } from "@/lib/api";
 import type { RecommendationShelf } from "@/lib/api-server";
 import {
@@ -117,7 +117,7 @@ export function RecommendationsView({ initialShelf }: RecommendationsViewProps) 
       <header className="mb-8">
         <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#007D9C] uppercase tracking-wider font-heading">
           {labels.personalized ? (
-            <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
+            <Compass className="w-3.5 h-3.5" aria-hidden="true" />
           ) : (
             <Star className="w-3.5 h-3.5" aria-hidden="true" />
           )}

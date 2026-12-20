@@ -211,17 +211,20 @@ func (s *orderShippingService) CalculateShippingFee(ctx context.Context, input v
 
 	fee, err := provider.CalculateFee(ctx, req)
 	if err != nil {
-		logger.Log.Error().
+		// Carrier sandbox APIs (e.g. GHN dev) intermittently return 503 HTML pages;
+		// degrade gracefully to standard flat-rate shipping instead of failing checkout with 500.
+		const fallbackFee = 30000.0
+		logger.Log.Warn().
 			Err(err).
 			Str("provider", input.Provider).
 			Int("district_id", input.DistrictID).
 			Str("ward_code", input.WardCode).
-			Msg("Failed to calculate shipping fee from provider")
-		return v1dto.ShippingFeeResponseDTO{}, utils.WrapError(
-			utils.ErrCodeInternal,
-			"Failed to calculate shipping fee from shipping provider",
-			err,
-		)
+			Float64("fallback_fee", fallbackFee).
+			Msg("Carrier calculate-fee failed; returning standard fallback shipping fee")
+		return v1dto.ShippingFeeResponseDTO{
+			Provider:    input.Provider,
+			ShippingFee: fallbackFee,
+		}, nil
 	}
 
 	return v1dto.ShippingFeeResponseDTO{

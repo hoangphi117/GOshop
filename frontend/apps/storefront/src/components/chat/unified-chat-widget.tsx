@@ -209,7 +209,7 @@ function AiThread({
           restored session) would otherwise hide the buttons forever. */}
       {messages.every((m) => m.role === "assistant") && !isLoading && (
         <div className="shrink-0 animate-fade-up border-t border-slate-100 bg-white px-2.5 pt-2 motion-reduce:animate-none">
-          <p className="mb-1.5 px-0.5 text-[11px] font-medium uppercase tracking-wide text-slate-400">
+          <p className="mb-1.5 px-0.5 text-sm font-medium uppercase tracking-wide text-slate-400">
             Try asking
           </p>
           <div className="flex flex-wrap gap-1.5">
@@ -344,7 +344,8 @@ export function ChatWidget() {
   if (!mounted) return null;
 
   // Anonymous visitors keep the support tab; the AI tab needs an account.
-  const activeMode: ChatMode = mode === "ai" && !isAuthenticated ? "human" : mode ?? "ai";
+  const activeMode: ChatMode =
+    mode === "ai" && !isAuthenticated ? "human" : (mode ?? "ai");
   const assistantLoading = useAssistant.getState().isLoading;
 
   return (
@@ -421,7 +422,10 @@ export function ChatWidget() {
               {activeMode === "human" ? (
                 <HumanThread />
               ) : (
-                <AiThread isAuthenticated onSwitchToHuman={() => chooseMode("human")} />
+                <AiThread
+                  isAuthenticated
+                  onSwitchToHuman={() => chooseMode("human")}
+                />
               )}
             </>
           ) : (
@@ -445,7 +449,7 @@ export function ChatWidget() {
           <MessageSquare className="h-5 w-5" />
         )}
         {!isOpen && unreadCount > 0 && (
-          <span className="absolute -right-1 -top-1 flex h-5 min-w-[20px] items-center justify-center rounded-full border-2 border-white bg-red-600 px-1 text-[11px] font-bold text-white">
+          <span className="absolute -right-1 -top-1 flex h-5 min-w-[20px] items-center justify-center rounded-full border-2 border-white bg-red-600 px-1 text-sm font-bold text-white">
             {unreadCount > 99 ? "99+" : unreadCount}
           </span>
         )}

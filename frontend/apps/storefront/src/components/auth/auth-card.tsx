@@ -100,7 +100,7 @@ export function AuthField({
         {rightControl}
       </div>
       {error && (
-        <p className="text-[11px] font-medium text-rose-600 flex items-center gap-1 mt-0.5">
+        <p className="text-sm font-medium text-rose-600 flex items-center gap-1 mt-0.5">
           <AlertCircle className="w-3 h-3 shrink-0" />
           <span>{error}</span>
         </p>
@@ -113,7 +113,7 @@ export function AuthDivider({ children }: { children: React.ReactNode }) {
   return (
     <div className="relative my-6 flex items-center justify-center">
       <div className="w-full h-px bg-[#E2E7FF]" />
-      <span className="absolute px-3 bg-white font-bold text-[11px] text-[#6F797E] tracking-wider uppercase">
+      <span className="absolute px-3 bg-white font-bold text-sm text-[#6F797E] tracking-wider uppercase">
         {children}
       </span>
     </div>

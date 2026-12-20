@@ -4,6 +4,7 @@ import React, { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
 import { authFetch } from "@/lib/api";
 import { formatCurrency, formatDate } from "@/lib/format";
+import { GoLoader } from "@/components/ui/go-loader";
 import {
   RotateCcw,
   Search,
@@ -126,42 +127,42 @@ export default function MyReturnsPage() {
     switch (status) {
       case 1:
         return (
-          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-semibold bg-[#FFFBEB] text-[#D97706] border border-[#FDE68A]">
+          <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#D97706]">
             <Clock className="w-3.5 h-3.5" />
             <span>{statusText || "Pending Approval"}</span>
           </span>
         );
       case 2:
         return (
-          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-semibold bg-[#E6F7FB] text-[#007D9C] border border-[#00ADD8]/40">
+          <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#007D9C]">
             <Truck className="w-3.5 h-3.5" />
             <span>{statusText || "Approved (Awaiting Shipment)"}</span>
           </span>
         );
       case 3:
         return (
-          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-semibold bg-[#FEF2F2] text-[#DC2626] border border-[#FECACA]">
+          <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#DC2626]">
             <XCircle className="w-3.5 h-3.5" />
             <span>{statusText || "Rejected"}</span>
           </span>
         );
       case 4:
         return (
-          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-semibold bg-[#ECFDF5] text-[#059669] border border-[#A7F3D0]">
+          <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#059669]">
             <ShieldCheck className="w-3.5 h-3.5" />
             <span>{statusText || "Completed & Refunded"}</span>
           </span>
         );
       case 5:
         return (
-          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-semibold bg-[#F1F5F9] text-[#475569] border border-[#E2E8F0]">
+          <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#475569]">
             <X className="w-3.5 h-3.5" />
             <span>{statusText || "Cancelled"}</span>
           </span>
         );
       default:
         return (
-          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-semibold bg-[#F1F5F9] text-[#475569] border border-[#E2E8F0]">
+          <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#475569]">
             <span>{statusText || "Processing"}</span>
           </span>
         );
@@ -169,9 +170,9 @@ export default function MyReturnsPage() {
   };
 
   return (
-    <div className="space-y-6 font-body">
+    <div className="space-y-3 font-body">
       {/* Top Header Card */}
-      <section className="bg-white border border-[#E2E8F0] rounded-md p-6">
+      <section>
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
             <h1 className="text-xl sm:text-2xl font-bold text-[#0F172A] font-heading tracking-tight">
@@ -184,10 +185,6 @@ export default function MyReturnsPage() {
           </div>
 
           <div className="flex flex-wrap items-center gap-3 shrink-0">
-            <div className="bg-[#F8FAFC] text-[#0F172A] border border-[#E2E8F0] px-3 py-2 rounded-md text-xs font-heading font-medium flex items-center gap-1.5">
-              <Shield className="w-4 h-4 text-[#007D9C]" />
-              <span>30-Day Policy</span>
-            </div>
             <Link
               href="/account/orders"
               className="bg-[#007D9C] hover:bg-[#006782] text-white font-heading font-semibold px-4 py-2 rounded-md text-xs sm:text-sm flex items-center gap-1.5"
@@ -199,7 +196,7 @@ export default function MyReturnsPage() {
         </div>
 
         {/* Status Filter Tabs */}
-        <div className="flex items-center gap-2 overflow-x-auto pb-1 border-t border-[#E2E8F0] pt-4 mt-6">
+        <div className="flex items-center gap-2 overflow-x-auto pb-1 border-t border-[#E2E8F0] pt-4">
           {STATUS_FILTERS.map((f) => {
             const isActive = selectedStatus === f.value;
             return (
@@ -228,6 +225,7 @@ export default function MyReturnsPage() {
         <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-[#64748B]" />
         <input
           type="text"
+          aria-label="Search return requests"
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
           placeholder="Search by order number or return reason..."
@@ -237,11 +235,8 @@ export default function MyReturnsPage() {
 
       {/* Main List Content */}
       {loading ? (
-        <div className="py-20 flex flex-col items-center justify-center space-y-3 bg-white border border-[#E2E8F0] rounded-md">
-          <Loader2 className="w-7 h-7 text-[#007D9C] animate-spin" />
-          <p className="text-xs text-[#64748B] font-semibold">
-            Loading return requests...
-          </p>
+        <div className="py-20 flex flex-col items-center justify-center bg-white border border-[#E2E8F0] rounded-md">
+          <GoLoader width={160} label="Loading return requests" />
         </div>
       ) : returns.length === 0 ? (
         <div className="py-16 text-center space-y-4 bg-white rounded-md border border-[#E2E8F0] p-8">
@@ -304,7 +299,7 @@ export default function MyReturnsPage() {
                 {/* Left info (8 cols) */}
                 <div className="md:col-span-8 space-y-2">
                   <div className="space-y-1">
-                    <span className="text-[#64748B] font-semibold block text-[11px]">
+                    <span className="text-[#64748B] font-semibold block text-sm">
                       Return Reason
                     </span>
                     <p className="text-[#0F172A] font-medium leading-relaxed">
@@ -315,7 +310,7 @@ export default function MyReturnsPage() {
                   {/* Attached images preview */}
                   {ret.images && ret.images.length > 0 && (
                     <div className="flex items-center gap-2 pt-1">
-                      <span className="text-[11px] text-[#64748B]">
+                      <span className="text-sm text-[#64748B]">
                         Proof ({ret.images.length}):
                       </span>
                       <div className="flex items-center gap-1.5">
@@ -346,7 +341,7 @@ export default function MyReturnsPage() {
 
                   {/* Shipment pill if code exists */}
                   {ret.shipping_code && (
-                    <div className="flex items-center gap-2 text-[11px] text-[#007D9C] bg-[#E6F7FB] border border-[#00ADD8]/30 px-3 py-1.5 rounded-md w-fit mt-2">
+                    <div className="flex items-center gap-2 text-sm text-[#007D9C] bg-[#E6F7FB] border border-[#00ADD8]/30 px-3 py-1.5 rounded-md w-fit mt-2">
                       <Truck className="w-3.5 h-3.5 shrink-0" />
                       <span>
                         Return Waybill:{" "}
@@ -362,7 +357,7 @@ export default function MyReturnsPage() {
                 {/* Right actions & amount (4 cols) */}
                 <div className="md:col-span-4 flex flex-col md:items-end justify-between border-t md:border-t-0 border-[#E2E8F0] pt-3 md:pt-0 gap-3">
                   <div className="text-left md:text-right">
-                    <span className="text-[11px] text-text-secondary block">
+                    <span className="text-sm text-text-secondary block">
                       Refund Amount
                     </span>
                     <span className="text-base font-bold text-[#007D9C] font-heading">

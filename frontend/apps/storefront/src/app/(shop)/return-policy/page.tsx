@@ -64,7 +64,7 @@ export default function ReturnPolicyPage() {
                   {item.step}
                 </span>
                 <h3 className="text-xs font-bold text-[#0D1B2A]">{item.title}</h3>
-                <p className="text-[11px] text-slate-500 leading-relaxed">{item.desc}</p>
+                <p className="text-sm text-slate-500 leading-relaxed">{item.desc}</p>
               </div>
             ))}
           </div>

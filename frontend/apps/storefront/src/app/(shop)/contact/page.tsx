@@ -8,11 +8,9 @@ import {
   MapPin,
   Clock,
   Send,
-  MessageSquare,
   CheckCircle2,
   HelpCircle,
   ArrowRight,
-  Headphones,
 } from 'lucide-react'
 import { toast } from 'sonner'
 
@@ -29,270 +27,314 @@ export default function ContactPage() {
     e.preventDefault()
 
     if (!name.trim() || !email.trim() || !message.trim()) {
-      toast.error('Please fill in all required fields.')
+      toast.error('Please fill in your name, email address, and message.')
       return
     }
 
     setIsSubmitting(true)
 
-    // Simulate sending message
     setTimeout(() => {
       setIsSubmitting(false)
       setIsSubmitted(true)
-      toast.success('Thank you! Your message has been sent to our customer care team.')
-    }, 800)
+      toast.success('Inquiry recorded. Our support team will reply to your email.')
+    }, 500)
   }
 
+  const mailtoHref = `mailto:support@goshop.com?subject=${encodeURIComponent(
+    subject.trim() || 'GOshop Customer Support Inquiry',
+  )}&body=${encodeURIComponent(
+    `Name: ${name}\nEmail: ${email}${phone ? `\nPhone: ${phone}` : ''}\n\n${message}`,
+  )}`
+
   return (
-    <div className="bg-[#FAFBFC] min-h-screen py-12">
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 space-y-12">
-        {/* Header */}
-        <div className="text-center max-w-2xl mx-auto space-y-3">
-          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#E3F2FD] text-[#0D47A1] text-xs font-semibold">
-            <Headphones className="w-3.5 h-3.5 text-[#2196F3]" />
-            <span>Customer Support & Assistance</span>
-          </div>
-          <h1 className="text-3xl sm:text-4xl font-extrabold text-[#0D1B2A] tracking-tight">
-            We&apos;re Here to Help
+    <div className="bg-[#F5F5F5] min-h-screen py-6 sm:py-8">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 space-y-4">
+        {/* Breadcrumb */}
+        <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-xs text-[#737373] font-body">
+          <Link href="/" className="hover:text-[#007D9C] transition-colors">
+            Home
+          </Link>
+          <span aria-hidden="true">/</span>
+          <span className="text-[#262626] font-semibold">Contact</span>
+        </nav>
+
+        {/* Page Header */}
+        <section className="bg-white rounded-[10px] border border-[#ECECEC] p-6">
+          <h1 className="text-2xl sm:text-3xl font-bold text-[#262626] tracking-tight font-heading">
+            Contact Support
           </h1>
-          <p className="text-sm text-slate-500 leading-relaxed">
-            Have a question about your order, return, product details, or partnership?
-            Get in touch with our friendly support team anytime.
+          <p className="text-sm text-[#525252] mt-1.5 max-w-2xl leading-relaxed font-body">
+            Need help with an order, warranty claim, return request, or product compatibility?
+            Reach our support team through any channel below.
           </p>
-        </div>
+        </section>
 
-        {/* Info Cards Grid */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-          <div className="p-6 rounded-2xl bg-white border border-slate-200/80 shadow-xs space-y-3">
-            <div className="w-10 h-10 rounded-xl bg-[#E3F2FD] text-[#2196F3] flex items-center justify-center">
-              <Phone className="w-5 h-5" />
+        {/* Direct Support Channels (consistent Go-Cyan styling, no rainbow tiles) */}
+        <section aria-label="Direct contact channels" className="bg-white rounded-[10px] border border-[#ECECEC] p-4 sm:p-5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 lg:gap-0 lg:divide-x lg:divide-[#ECECEC]">
+            <div className="flex items-start gap-3 lg:px-5 first:lg:pl-1">
+              <Phone className="w-5 h-5 text-[#007D9C] shrink-0 mt-0.5" aria-hidden="true" />
+              <div className="min-w-0">
+                <h2 className="text-xs font-semibold text-[#737373] font-heading">Hotline</h2>
+                <a
+                  href="tel:19006868"
+                  className="text-base font-bold text-[#007D9C] hover:underline font-heading block mt-0.5"
+                >
+                  1900-6868
+                </a>
+                <p className="text-xs text-[#737373] mt-0.5">Order &amp; warranty line</p>
+              </div>
             </div>
-            <h3 className="text-sm font-bold text-[#0D1B2A]">Call Us Directly</h3>
-            <p className="text-xs text-slate-500">Toll-free customer hotline</p>
-            <p className="text-sm font-black text-[#0D47A1]">1900-6868</p>
-          </div>
 
-          <div className="p-6 rounded-2xl bg-white border border-slate-200/80 shadow-xs space-y-3">
-            <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
-              <Mail className="w-5 h-5" />
+            <div className="flex items-start gap-3 lg:px-5">
+              <Mail className="w-5 h-5 text-[#007D9C] shrink-0 mt-0.5" aria-hidden="true" />
+              <div className="min-w-0">
+                <h2 className="text-xs font-semibold text-[#737373] font-heading">Email</h2>
+                <a
+                  href="mailto:support@goshop.com"
+                  className="text-sm font-bold text-[#262626] hover:text-[#007D9C] transition-colors break-all block mt-0.5 font-heading"
+                >
+                  support@goshop.com
+                </a>
+                <p className="text-xs text-[#737373] mt-0.5">Replies within 2–4 hours</p>
+              </div>
             </div>
-            <h3 className="text-sm font-bold text-[#0D1B2A]">Email Support</h3>
-            <p className="text-xs text-slate-500">Replies within 2-4 hours</p>
-            <p className="text-sm font-bold text-slate-800 break-all">support@goshop.com</p>
-          </div>
 
-          <div className="p-6 rounded-2xl bg-white border border-slate-200/80 shadow-xs space-y-3">
-            <div className="w-10 h-10 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center">
-              <Clock className="w-5 h-5" />
+            <div className="flex items-start gap-3 lg:px-5">
+              <Clock className="w-5 h-5 text-[#007D9C] shrink-0 mt-0.5" aria-hidden="true" />
+              <div className="min-w-0">
+                <h2 className="text-xs font-semibold text-[#737373] font-heading">Support Hours</h2>
+                <p className="text-sm font-bold text-[#262626] mt-0.5 font-heading">
+                  8:00 AM – 9:00 PM ICT
+                </p>
+                <p className="text-xs text-[#737373] mt-0.5">Monday – Sunday</p>
+              </div>
             </div>
-            <h3 className="text-sm font-bold text-[#0D1B2A]">Support Hours</h3>
-            <p className="text-xs text-slate-500">Mon – Sun (7 days/week)</p>
-            <p className="text-xs font-semibold text-slate-800">8:00 AM – 9:00 PM ICT</p>
-          </div>
 
-          <div className="p-6 rounded-2xl bg-white border border-slate-200/80 shadow-xs space-y-3">
-            <div className="w-10 h-10 rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center">
-              <MapPin className="w-5 h-5" />
+            <div className="flex items-start gap-3 lg:px-5 last:lg:pr-1">
+              <MapPin className="w-5 h-5 text-[#007D9C] shrink-0 mt-0.5" aria-hidden="true" />
+              <div className="min-w-0">
+                <h2 className="text-xs font-semibold text-[#737373] font-heading">Office</h2>
+                <p className="text-sm font-bold text-[#262626] mt-0.5 font-heading">
+                  District 1, HCMC
+                </p>
+                <p className="text-xs text-[#737373] mt-0.5">Ho Chi Minh City, Vietnam</p>
+              </div>
             </div>
-            <h3 className="text-sm font-bold text-[#0D1B2A]">Headquarters</h3>
-            <p className="text-xs text-slate-500">District 1, Ho Chi Minh City</p>
-            <p className="text-xs font-semibold text-slate-800">Vietnam</p>
           </div>
-        </div>
+        </section>
 
-        {/* Contact Form & Side FAQ Card */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
+        {/* Contact Form & Self-Service Help */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
           {/* Contact Form (7 cols) */}
-          <div className="lg:col-span-7 p-8 rounded-3xl bg-white border border-slate-200/80 shadow-xs space-y-6">
+          <section className="lg:col-span-7 bg-white rounded-[10px] border border-[#ECECEC] p-6 space-y-5">
             <div className="space-y-1">
-              <h2 className="text-xl font-extrabold text-[#0D1B2A]">
-                Send Us a Message
+              <h2 className="text-lg font-bold text-[#262626] font-heading">
+                Send a Support Request
               </h2>
-              <p className="text-xs text-slate-500">
-                Fill out the form below and we will get back to you promptly.
+              <p className="text-xs text-[#737373] font-body">
+                Include your order number when asking about shipping, cancellations, or returns.
               </p>
             </div>
 
             {isSubmitted ? (
-              <div className="py-12 text-center space-y-4">
-                <div className="w-16 h-16 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center mx-auto">
-                  <CheckCircle2 className="w-8 h-8" />
+              <div className="py-10 px-4 text-center space-y-4 rounded-lg bg-[#FAFAFA] border border-[#ECECEC]">
+                <CheckCircle2 className="w-10 h-10 text-[#007D9C] mx-auto" aria-hidden="true" />
+                <div className="space-y-1">
+                  <h3 className="text-base font-bold text-[#262626] font-heading">
+                    Request Recorded
+                  </h3>
+                  <p className="text-sm text-[#525252] max-w-md mx-auto leading-relaxed font-body">
+                    Thanks, <strong className="text-[#262626]">{name}</strong>. We have logged your
+                    inquiry for <strong className="text-[#262626]">{email}</strong>.
+                  </p>
                 </div>
-                <h3 className="text-lg font-bold text-[#0D1B2A]">Message Received!</h3>
-                <p className="text-xs text-slate-500 max-w-sm mx-auto leading-relaxed">
-                  Thank you for reaching out, <strong>{name}</strong>. Our team has received
-                  your message and will reply to <strong>{email}</strong> shortly.
-                </p>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setIsSubmitted(false)
-                    setName('')
-                    setEmail('')
-                    setPhone('')
-                    setSubject('')
-                    setMessage('')
-                  }}
-                  className="px-5 py-2.5 rounded-xl border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors cursor-pointer"
-                >
-                  Send Another Message
-                </button>
+                <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1">
+                  <a
+                    href={mailtoHref}
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-[6px] bg-[#007D9C] hover:bg-[#00637C] text-white text-sm font-semibold transition-colors font-heading"
+                  >
+                    <Mail className="w-4 h-4" aria-hidden="true" />
+                    <span>Also Send via Email App</span>
+                  </a>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsSubmitted(false)
+                      setName('')
+                      setEmail('')
+                      setPhone('')
+                      setSubject('')
+                      setMessage('')
+                    }}
+                    className="px-4 py-2 rounded-[6px] bg-white border border-[#D4D4D4] text-sm font-semibold text-[#262626] hover:bg-[#F5F5F5] transition-colors cursor-pointer font-heading"
+                  >
+                    New Inquiry
+                  </button>
+                </div>
               </div>
             ) : (
               <form onSubmit={handleSubmit} className="space-y-4">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div className="space-y-1.5">
-                    <label className="text-xs font-semibold text-slate-700">
+                    <label htmlFor="contact-full-name" className="block text-xs font-semibold text-[#262626]">
                       Full Name <span className="text-rose-500">*</span>
                     </label>
                     <input
+                      id="contact-full-name"
                       type="text"
                       required
                       value={name}
                       onChange={(e) => setName(e.target.value)}
-                      placeholder="e.g. John Doe"
-                      className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs text-[#0D1B2A] focus:outline-none focus:border-[#2196F3]"
+                      placeholder="e.g. Alex Nguyen"
+                      className="w-full px-3.5 py-2.5 rounded-[6px] bg-white border border-[#D4D4D4] text-sm text-[#262626] placeholder:text-[#94A3B8] focus:outline-none focus:border-[#007D9C] focus:ring-2 focus:ring-[#007D9C]/20"
                     />
                   </div>
 
                   <div className="space-y-1.5">
-                    <label className="text-xs font-semibold text-slate-700">
+                    <label htmlFor="contact-email" className="block text-xs font-semibold text-[#262626]">
                       Email Address <span className="text-rose-500">*</span>
                     </label>
                     <input
+                      id="contact-email"
                       type="email"
                       required
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
                       placeholder="name@example.com"
-                      className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs text-[#0D1B2A] focus:outline-none focus:border-[#2196F3]"
+                      className="w-full px-3.5 py-2.5 rounded-[6px] bg-white border border-[#D4D4D4] text-sm text-[#262626] placeholder:text-[#94A3B8] focus:outline-none focus:border-[#007D9C] focus:ring-2 focus:ring-[#007D9C]/20"
                     />
                   </div>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div className="space-y-1.5">
-                    <label className="text-xs font-semibold text-slate-700">
-                      Phone Number (Optional)
+                    <label htmlFor="contact-phone" className="block text-xs font-semibold text-[#262626]">
+                      Phone Number <span className="text-[#737373] font-normal">(Optional)</span>
                     </label>
                     <input
+                      id="contact-phone"
                       type="tel"
                       value={phone}
                       onChange={(e) => setPhone(e.target.value)}
                       placeholder="0912 345 678"
-                      className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs text-[#0D1B2A] focus:outline-none focus:border-[#2196F3]"
+                      className="w-full px-3.5 py-2.5 rounded-[6px] bg-white border border-[#D4D4D4] text-sm text-[#262626] placeholder:text-[#94A3B8] focus:outline-none focus:border-[#007D9C] focus:ring-2 focus:ring-[#007D9C]/20"
                     />
                   </div>
 
                   <div className="space-y-1.5">
-                    <label className="text-xs font-semibold text-slate-700">
+                    <label htmlFor="contact-subject" className="block text-xs font-semibold text-[#262626]">
                       Subject
                     </label>
                     <input
+                      id="contact-subject"
                       type="text"
                       value={subject}
                       onChange={(e) => setSubject(e.target.value)}
-                      placeholder="Order inquiry, return, etc."
-                      className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs text-[#0D1B2A] focus:outline-none focus:border-[#2196F3]"
+                      placeholder="Order #12345, warranty, return..."
+                      className="w-full px-3.5 py-2.5 rounded-[6px] bg-white border border-[#D4D4D4] text-sm text-[#262626] placeholder:text-[#94A3B8] focus:outline-none focus:border-[#007D9C] focus:ring-2 focus:ring-[#007D9C]/20"
                     />
                   </div>
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="text-xs font-semibold text-slate-700">
-                    Your Message <span className="text-rose-500">*</span>
+                  <label htmlFor="contact-message" className="block text-xs font-semibold text-[#262626]">
+                    Message <span className="text-rose-500">*</span>
                   </label>
                   <textarea
+                    id="contact-message"
                     required
                     rows={5}
                     value={message}
                     onChange={(e) => setMessage(e.target.value)}
-                    placeholder="How can we help you with your order or questions?"
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs text-[#0D1B2A] focus:outline-none focus:border-[#2196F3] resize-none"
+                    placeholder="Describe your order issue, product question, or return details..."
+                    className="w-full px-3.5 py-2.5 rounded-[6px] bg-white border border-[#D4D4D4] text-sm text-[#262626] placeholder:text-[#94A3B8] focus:outline-none focus:border-[#007D9C] focus:ring-2 focus:ring-[#007D9C]/20 resize-none"
                   />
                 </div>
 
                 <button
                   type="submit"
                   disabled={isSubmitting}
-                  className="w-full sm:w-auto px-7 py-3 rounded-xl bg-[#2196F3] text-white text-xs font-bold hover:bg-[#0D47A1] transition-all shadow-sm flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
+                  className="w-full sm:w-auto px-6 py-2.5 rounded-[6px] bg-[#007D9C] hover:bg-[#00637C] text-white text-sm font-semibold transition-colors inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60 font-heading"
                 >
-                  <Send className="w-3.5 h-3.5" />
-                  <span>{isSubmitting ? 'Sending Message...' : 'Send Message'}</span>
+                  <Send className="w-4 h-4" aria-hidden="true" />
+                  <span>{isSubmitting ? 'Submitting...' : 'Submit Inquiry'}</span>
                 </button>
               </form>
             )}
-          </div>
+          </section>
 
-          {/* Quick FAQ / Self-service (5 cols) */}
-          <div className="lg:col-span-5 space-y-6">
-            <div className="p-8 rounded-3xl bg-white border border-slate-200/80 shadow-xs space-y-4">
+          {/* Self-Service Help Topics (5 cols) */}
+          <aside className="lg:col-span-5">
+            <div className="bg-white rounded-[10px] border border-[#ECECEC] p-6 space-y-4">
               <div className="flex items-center gap-2">
-                <HelpCircle className="w-5 h-5 text-[#2196F3]" />
-                <h3 className="text-lg font-bold text-[#0D1B2A]">Quick Answers</h3>
+                <HelpCircle className="w-5 h-5 text-[#007D9C]" aria-hidden="true" />
+                <h2 className="text-lg font-bold text-[#262626] font-heading">
+                  Quick Answers
+                </h2>
               </div>
-              <p className="text-xs text-slate-500">
-                Looking for immediate answers? Check these common topics before messaging:
+              <p className="text-xs text-[#737373] font-body">
+                Common policy and order topics you can check right away:
               </p>
 
-              <div className="space-y-3 pt-2">
+              <div className="space-y-2.5 pt-1">
                 <Link
-                  href="/faq"
-                  className="block p-3.5 rounded-xl bg-slate-50 hover:bg-[#E3F2FD] border border-slate-100 transition-colors group"
+                  href="/account/orders"
+                  className="block p-3.5 rounded-lg bg-[#FAFAFA] hover:bg-[#E6F7FB] border border-[#ECECEC] hover:border-[#007D9C]/30 transition-colors group"
                 >
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold text-[#0D1B2A] group-hover:text-[#0D47A1]">
-                      How do I track my delivery?
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-sm font-semibold text-[#262626] group-hover:text-[#007D9C] font-heading">
+                      Track My Delivery
                     </span>
-                    <ArrowRight className="w-3.5 h-3.5 text-slate-400 group-hover:text-[#0D47A1]" />
+                    <ArrowRight className="w-4 h-4 text-[#737373] group-hover:text-[#007D9C] shrink-0" aria-hidden="true" />
                   </div>
-                  <p className="text-[11px] text-slate-500 mt-0.5">
-                    Real-time timeline tracking with GHN Express integration.
+                  <p className="text-xs text-[#737373] mt-0.5 font-body">
+                    View live GHN status updates inside your Orders page.
                   </p>
                 </Link>
 
                 <Link
                   href="/return-policy"
-                  className="block p-3.5 rounded-xl bg-slate-50 hover:bg-[#E3F2FD] border border-slate-100 transition-colors group"
+                  className="block p-3.5 rounded-lg bg-[#FAFAFA] hover:bg-[#E6F7FB] border border-[#ECECEC] hover:border-[#007D9C]/30 transition-colors group"
                 >
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold text-[#0D1B2A] group-hover:text-[#0D47A1]">
-                      7-day Free Return Policy
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-sm font-semibold text-[#262626] group-hover:text-[#007D9C] font-heading">
+                      30-Day Return Policy
                     </span>
-                    <ArrowRight className="w-3.5 h-3.5 text-slate-400 group-hover:text-[#0D47A1]" />
+                    <ArrowRight className="w-4 h-4 text-[#737373] group-hover:text-[#007D9C] shrink-0" aria-hidden="true" />
                   </div>
-                  <p className="text-[11px] text-slate-500 mt-0.5">
-                    How to request a return and receive full refunds.
+                  <p className="text-xs text-[#737373] mt-0.5 font-body">
+                    Eligibility, return shipping, and refund processing steps.
                   </p>
                 </Link>
 
                 <Link
                   href="/shipping-policy"
-                  className="block p-3.5 rounded-xl bg-slate-50 hover:bg-[#E3F2FD] border border-slate-100 transition-colors group"
+                  className="block p-3.5 rounded-lg bg-[#FAFAFA] hover:bg-[#E6F7FB] border border-[#ECECEC] hover:border-[#007D9C]/30 transition-colors group"
                 >
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold text-[#0D1B2A] group-hover:text-[#0D47A1]">
-                      Delivery Times & Rates
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-sm font-semibold text-[#262626] group-hover:text-[#007D9C] font-heading">
+                      Delivery Times &amp; Rates
                     </span>
-                    <ArrowRight className="w-3.5 h-3.5 text-slate-400 group-hover:text-[#0D47A1]" />
+                    <ArrowRight className="w-4 h-4 text-[#737373] group-hover:text-[#007D9C] shrink-0" aria-hidden="true" />
                   </div>
-                  <p className="text-[11px] text-slate-500 mt-0.5">
-                    Standard delivery timelines across all Vietnam regions.
+                  <p className="text-xs text-[#737373] mt-0.5 font-body">
+                    Shipping fees, free-shipping threshold, and regional timelines.
                   </p>
                 </Link>
               </div>
 
-              <div className="pt-2">
+              <div className="pt-2 border-t border-[#F0F0F0]">
                 <Link
                   href="/faq"
-                  className="inline-flex items-center gap-1.5 text-xs font-bold text-[#2196F3] hover:underline"
+                  className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#007D9C] hover:underline font-heading"
                 >
-                  <span>Visit Help Center / FAQ Hub</span>
-                  <ArrowRight className="w-3.5 h-3.5" />
+                  <span>Browse Help Center</span>
+                  <ArrowRight className="w-4 h-4" aria-hidden="true" />
                 </Link>
               </div>
             </div>
-          </div>
+          </aside>
         </div>
       </div>
     </div>

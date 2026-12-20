@@ -24,7 +24,6 @@ import {
   X,
   Check,
   RotateCcw,
-  Sparkles,
   Star,
   Banknote,
   Cpu,
@@ -78,7 +77,8 @@ export default async function ProductsPage({
   const currentPage = parseInt(params.page || "1", 10);
   const currentSearch = params.search?.trim() || "";
   const parsedLimit = params.limit ? parseInt(params.limit, 10) : 24;
-  const pageLimit = Number.isFinite(parsedLimit) && parsedLimit > 0 ? parsedLimit : 24;
+  const pageLimit =
+    Number.isFinite(parsedLimit) && parsedLimit > 0 ? parsedLimit : 24;
   // Same identity the history read uses; forwarded so every read on this page
   // describes the same visitor.
   const anonId = (await cookies()).get(ANON_COOKIE_NAME)?.value;
@@ -98,7 +98,11 @@ export default async function ProductsPage({
   // Extract dynamic spec filters from query params (e.g. spec_RAM=16GB)
   const currentSpecs: Record<string, string> = {};
   Object.entries(params).forEach(([key, val]) => {
-    if (key.startsWith("spec_") && typeof val === "string" && val.trim() !== "") {
+    if (
+      key.startsWith("spec_") &&
+      typeof val === "string" &&
+      val.trim() !== ""
+    ) {
       currentSpecs[key.replace("spec_", "")] = val.trim();
     }
   });
@@ -107,7 +111,9 @@ export default async function ProductsPage({
   const [categories, sidebarBanners, facetsData] = await Promise.all([
     getMainCategories(),
     getBanners("sidebar"),
-    currentCategory ? getCategoryFacets(currentCategory) : Promise.resolve(null),
+    currentCategory
+      ? getCategoryFacets(currentCategory)
+      : Promise.resolve(null),
   ]);
 
   // Fetch paginated products matching filters
@@ -128,7 +134,10 @@ export default async function ProductsPage({
   const pagination = productsData.pagination;
 
   // Flatten root + subcategories to resolve active department
-  const allTreeCategories = categories.flatMap((c) => [c, ...(c.children || [])]);
+  const allTreeCategories = categories.flatMap((c) => [
+    c,
+    ...(c.children || []),
+  ]);
   const selectedCategoryObj = allTreeCategories.find(
     (c) =>
       c.slug.toLowerCase() === currentCategory.toLowerCase() ||
@@ -224,19 +233,23 @@ export default async function ProductsPage({
         </nav>
 
         {/* 2. Category Header Banner */}
-        <div className="bg-white border border-slate-200/90 rounded-xs p-5 sm:p-6 mb-6 shadow-xs">
+        <div className="mb-6 shadow-xs">
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
             <div>
               <div className="flex items-center gap-2.5">
-                <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight font-heading">
+                <h1 className="text-2xl sm:text-3xl font-semibold text-slate-900 tracking-tight font-heading">
                   {selectedCategoryObj
                     ? selectedCategoryObj.category_name
                     : currentSearch
                       ? `Search Results for "${currentSearch}"`
                       : "All Hardware & Tech Merch"}
                 </h1>
-                <span className="bg-[#E0F7FC] text-[#007D9C] border border-[#BAEAFF] text-xs font-bold px-2 py-0.5 rounded-xs font-heading">
-                  {pagination?.total_records ?? products.length} Items
+                <span className=" text-black text-xs font-medium px-2 py-0.5 rounded-xs font-heading">
+                  Found{" "}
+                  <span className="text-primary">
+                    {pagination?.total_records ?? products.length}
+                  </span>{" "}
+                  Items
                 </span>
               </div>
               <p className="text-xs sm:text-sm text-slate-600 mt-1 max-w-3xl leading-relaxed">
@@ -260,302 +273,341 @@ export default async function ProductsPage({
 
         {/* 3. Main 2-Column Catalog Layout */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          {/* Left Filter Sidebar (lg:col-span-3 = 280px) */}
-          <aside className="lg:col-span-3 space-y-4">
-            {/* Department Filter Section */}
-            <div className="bg-white border border-slate-200/90 rounded-xs p-4 shadow-xs">
-              <div className="flex items-center justify-between pb-3 border-b border-slate-100 mb-3">
+          {/* Left Filter Sidebar (lg:col-span-3 = 280px, unified sticky scrollable filter card) */}
+          <aside className="lg:col-span-3 lg:sticky lg:top-[128px] space-y-4">
+            <div className="bg-white border border-slate-200/90 rounded-[8px] shadow-xs flex flex-col lg:max-h-[calc(100vh-144px)] overflow-hidden">
+              {/* Fixed Filter Card Header */}
+              <div className="flex items-center justify-between px-4 py-3 border-b border-slate-100 shrink-0 bg-white">
                 <div className="flex items-center gap-2 text-xs font-bold text-slate-900 uppercase tracking-wider font-heading">
-                  <Filter className="w-3.5 h-3.5 text-[#007D9C]" />
-                  <span>Departments</span>
+                  <SlidersHorizontal className="w-3.5 h-3.5 text-[#007D9C]" />
+                  <span>Filters</span>
                 </div>
+                {hasActiveFilters && (
+                  <Link
+                    href="/products"
+                    className="inline-flex items-center gap-1 text-sm font-semibold text-[#007D9C] hover:underline"
+                  >
+                    <RotateCcw className="w-3 h-3" />
+                    <span>Reset</span>
+                  </Link>
+                )}
               </div>
 
-              <div className="space-y-1">
-                <Link
-                  href={buildUrl({ category: undefined, page: "1" })}
-                  className={`flex items-center justify-between px-3 py-2 rounded-xs text-xs font-bold font-heading ${
-                    !currentCategory
-                      ? "bg-[#007D9C] text-white"
-                      : "text-slate-700 hover:bg-[#F0F9FB] hover:text-[#007D9C]"
-                  }`}
-                >
-                  <span>All Categories</span>
-                  {!currentCategory && (
-                    <Check className="w-3.5 h-3.5 text-white" />
-                  )}
-                </Link>
+              {/* Scrollable Unified Filter Body */}
+              <div className="p-4 space-y-5 overflow-y-auto overscroll-contain">
+                {/* Department Filter Section */}
+                <div>
+                  <div className="flex items-center justify-between pb-2.5 border-b border-slate-100 mb-2.5">
+                    <div className="flex items-center gap-2 text-xs font-bold text-slate-900 uppercase tracking-wider font-heading">
+                      <Filter className="w-3.5 h-3.5 text-[#007D9C]" />
+                      <span>Departments</span>
+                    </div>
+                  </div>
 
-                {categories.map((cat) => {
-                  const isDirectActive =
-                    currentCategory.toLowerCase() === cat.slug.toLowerCase() ||
-                    currentCategory.toLowerCase() === cat.uuid.toLowerCase();
-                  const isChildActive = cat.children?.some(
-                    (child) =>
-                      currentCategory.toLowerCase() === child.slug.toLowerCase() ||
-                      currentCategory.toLowerCase() === child.uuid.toLowerCase()
-                  );
-                  const isActive = isDirectActive || isChildActive;
-
-                  return (
+                  <div className="space-y-1">
                     <Link
-                      key={cat.uuid || cat.slug}
-                      href={buildUrl({ category: cat.slug, page: "1" })}
-                      className={`flex items-center justify-between px-3 py-2 rounded-xs text-xs font-semibold font-body ${
-                        isActive
-                          ? "bg-[#007D9C] text-white font-bold font-heading"
+                      href={buildUrl({ category: undefined, page: "1" })}
+                      className={`flex items-center justify-between px-3 py-2 rounded-xs text-xs font-bold font-heading ${
+                        !currentCategory
+                          ? "bg-[#007D9C] text-white"
                           : "text-slate-700 hover:bg-[#F0F9FB] hover:text-[#007D9C]"
                       }`}
                     >
-                      <span className="truncate">{cat.category_name || cat.name}</span>
-                      {isActive && (
-                        <Check className="w-3.5 h-3.5 text-white shrink-0" />
+                      <span>All Categories</span>
+                      {!currentCategory && (
+                        <Check className="w-3.5 h-3.5 text-white" />
                       )}
                     </Link>
-                  );
-                })}
-              </div>
-            </div>
 
-            {/* Dynamic Category Specifications Filter (Flyout Menus) */}
-            {facetsData && facetsData.facets && facetsData.facets.length > 0 && (
-              <SpecFilterFlyout
-                facets={facetsData.facets}
-                currentSpecs={currentSpecs}
-              />
-            )}
+                    {categories.map((cat) => {
+                      const isDirectActive =
+                        currentCategory.toLowerCase() ===
+                          cat.slug.toLowerCase() ||
+                        currentCategory.toLowerCase() ===
+                          cat.uuid.toLowerCase();
+                      const isChildActive = cat.children?.some(
+                        (child) =>
+                          currentCategory.toLowerCase() ===
+                            child.slug.toLowerCase() ||
+                          currentCategory.toLowerCase() ===
+                            child.uuid.toLowerCase(),
+                      );
+                      const isActive = isDirectActive || isChildActive;
 
-            {/* Price Range Filter Section */}
-            <div className="bg-white border border-slate-200/90 rounded-xs p-4 shadow-xs">
-              <div className="flex items-center justify-between pb-3 border-b border-slate-100 mb-3">
-                <div className="flex items-center gap-2 text-xs font-bold text-slate-900 uppercase tracking-wider font-heading">
-                  <Banknote className="w-3.5 h-3.5 text-[#007D9C]" />
-                  <span>Price Range</span>
-                </div>
-                {(currentMinPrice !== undefined ||
-                  currentMaxPrice !== undefined) && (
-                  <Link
-                    href={buildUrl({
-                      min_price: undefined,
-                      max_price: undefined,
-                      page: "1",
+                      return (
+                        <Link
+                          key={cat.uuid || cat.slug}
+                          href={buildUrl({ category: cat.slug, page: "1" })}
+                          className={`flex items-center justify-between px-3 py-2 rounded-xs text-xs font-semibold font-body ${
+                            isActive
+                              ? "bg-[#007D9C] text-white font-bold font-heading"
+                              : "text-slate-700 hover:bg-[#F0F9FB] hover:text-[#007D9C]"
+                          }`}
+                        >
+                          <span className="truncate">
+                            {cat.category_name || cat.name}
+                          </span>
+                          {isActive && (
+                            <Check className="w-3.5 h-3.5 text-white shrink-0" />
+                          )}
+                        </Link>
+                      );
                     })}
-                    className="text-[11px] font-semibold text-[#007D9C] hover:underline"
+                  </div>
+                </div>
+
+                {/* Dynamic Category Specifications Filter (Portal Flyout Menus) */}
+                {facetsData &&
+                  facetsData.facets &&
+                  facetsData.facets.length > 0 && (
+                    <div className="pt-4 border-t border-slate-100">
+                      <SpecFilterFlyout
+                        facets={facetsData.facets}
+                        currentSpecs={currentSpecs}
+                        embedded
+                      />
+                    </div>
+                  )}
+
+                {/* Price Range Filter Section */}
+                <div className="pt-4 border-t border-slate-100">
+                  <div className="flex items-center justify-between pb-2.5 border-b border-slate-100 mb-2.5">
+                    <div className="flex items-center gap-2 text-xs font-bold text-slate-900 uppercase tracking-wider font-heading">
+                      <Banknote className="w-3.5 h-3.5 text-[#007D9C]" />
+                      <span>Price Range</span>
+                    </div>
+                    {(currentMinPrice !== undefined ||
+                      currentMaxPrice !== undefined) && (
+                      <Link
+                        href={buildUrl({
+                          min_price: undefined,
+                          max_price: undefined,
+                          page: "1",
+                        })}
+                        className="text-sm font-semibold text-[#007D9C] hover:underline"
+                      >
+                        Clear
+                      </Link>
+                    )}
+                  </div>
+
+                  {/* Price Presets */}
+                  <div className="space-y-1 mb-4">
+                    <Link
+                      href={buildUrl({
+                        min_price: undefined,
+                        max_price: undefined,
+                        page: "1",
+                      })}
+                      className={`flex items-center justify-between px-3 py-2 rounded-xs text-xs font-semibold ${
+                        currentMinPrice === undefined &&
+                        currentMaxPrice === undefined
+                          ? "bg-[#E0F7FC] text-[#007D9C] font-bold font-heading"
+                          : "text-slate-700 hover:bg-slate-50"
+                      }`}
+                    >
+                      <span>All Prices</span>
+                    </Link>
+
+                    {PRICE_PRESETS.map((preset) => {
+                      const isPresetActive =
+                        currentMinPrice === preset.min &&
+                        currentMaxPrice === preset.max;
+
+                      return (
+                        <Link
+                          key={preset.label}
+                          href={buildUrl({
+                            min_price: preset.min
+                              ? preset.min.toString()
+                              : undefined,
+                            max_price: preset.max
+                              ? preset.max.toString()
+                              : undefined,
+                            page: "1",
+                          })}
+                          className={`flex items-center justify-between px-3 py-2 rounded-xs text-xs font-semibold ${
+                            isPresetActive
+                              ? "bg-[#E0F7FC] text-[#007D9C] font-bold font-heading"
+                              : "text-slate-700 hover:bg-slate-50"
+                          }`}
+                        >
+                          <span>{preset.label}</span>
+                        </Link>
+                      );
+                    })}
+                  </div>
+
+                  {/* Custom Price Range Form */}
+                  <form
+                    method="GET"
+                    action="/products"
+                    className="pt-3 border-t border-slate-100 space-y-2.5"
                   >
-                    Clear
-                  </Link>
-                )}
-              </div>
+                    {currentCategory && (
+                      <input
+                        type="hidden"
+                        name="category"
+                        value={currentCategory}
+                      />
+                    )}
+                    {currentSearch && (
+                      <input
+                        type="hidden"
+                        name="search"
+                        value={currentSearch}
+                      />
+                    )}
+                    {currentSort && (
+                      <input type="hidden" name="sort" value={currentSort} />
+                    )}
+                    {currentMinRating !== undefined && (
+                      <input
+                        type="hidden"
+                        name="min_rating"
+                        value={currentMinRating.toString()}
+                      />
+                    )}
 
-              {/* Price Presets */}
-              <div className="space-y-1 mb-4">
-                <Link
-                  href={buildUrl({
-                    min_price: undefined,
-                    max_price: undefined,
-                    page: "1",
-                  })}
-                  className={`flex items-center justify-between px-3 py-2 rounded-xs text-xs font-semibold ${
-                    currentMinPrice === undefined &&
-                    currentMaxPrice === undefined
-                      ? "bg-[#E0F7FC] text-[#007D9C] font-bold font-heading"
-                      : "text-slate-700 hover:bg-slate-50"
-                  }`}
-                >
-                  <span>All Prices</span>
-                </Link>
+                    <div className="text-sm font-bold uppercase tracking-wider text-slate-500 font-heading">
+                      Custom Range (₫)
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="number"
+                        name="min_price"
+                        aria-label="Minimum price"
+                        defaultValue={currentMinPrice ?? ""}
+                        placeholder="Min"
+                        min="0"
+                        step="10000"
+                        className="w-full px-2.5 py-1.5 text-xs rounded-xs border border-slate-300 bg-white placeholder-slate-400 outline-none focus:border-[#007D9C]"
+                      />
+                      <span className="text-slate-400 text-xs">-</span>
+                      <input
+                        type="number"
+                        name="max_price"
+                        aria-label="Maximum price"
+                        defaultValue={currentMaxPrice ?? ""}
+                        placeholder="Max"
+                        min="0"
+                        step="10000"
+                        className="w-full px-2.5 py-1.5 text-xs rounded-xs border border-slate-300 bg-white placeholder-slate-400 outline-none focus:border-[#007D9C]"
+                      />
+                    </div>
+                    <button
+                      type="submit"
+                      className="w-full py-1.5 px-3 rounded-xs bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold font-heading"
+                    >
+                      Apply Price
+                    </button>
+                  </form>
+                </div>
 
-                {PRICE_PRESETS.map((preset) => {
-                  const isPresetActive =
-                    currentMinPrice === preset.min &&
-                    currentMaxPrice === preset.max;
+                {/* Customer Rating Filter Section */}
+                <div className="pt-4 border-t border-slate-100">
+                  <div className="flex items-center justify-between pb-2.5 border-b border-slate-100 mb-2.5">
+                    <div className="flex items-center gap-2 text-xs font-bold text-slate-900 uppercase tracking-wider font-heading">
+                      <Star className="w-3.5 h-3.5 text-[#F59E0B] fill-[#F59E0B]" />
+                      <span>Customer Rating</span>
+                    </div>
+                    {currentMinRating !== undefined && (
+                      <Link
+                        href={buildUrl({ min_rating: undefined, page: "1" })}
+                        className="text-sm font-semibold text-[#007D9C] hover:underline"
+                      >
+                        Clear
+                      </Link>
+                    )}
+                  </div>
 
-                  return (
+                  <div className="space-y-1">
                     <Link
-                      key={preset.label}
-                      href={buildUrl({
-                        min_price: preset.min
-                          ? preset.min.toString()
-                          : undefined,
-                        max_price: preset.max
-                          ? preset.max.toString()
-                          : undefined,
-                        page: "1",
-                      })}
+                      href={buildUrl({ min_rating: undefined, page: "1" })}
                       className={`flex items-center justify-between px-3 py-2 rounded-xs text-xs font-semibold ${
-                        isPresetActive
+                        currentMinRating === undefined
                           ? "bg-[#E0F7FC] text-[#007D9C] font-bold font-heading"
                           : "text-slate-700 hover:bg-slate-50"
                       }`}
                     >
-                      <span>{preset.label}</span>
+                      <span>All Ratings</span>
                     </Link>
-                  );
-                })}
-              </div>
 
-              {/* Custom Price Range Form */}
-              <form
-                method="GET"
-                action="/products"
-                className="pt-3 border-t border-slate-100 space-y-2.5"
-              >
-                {currentCategory && (
-                  <input
-                    type="hidden"
-                    name="category"
-                    value={currentCategory}
-                  />
-                )}
-                {currentSearch && (
-                  <input type="hidden" name="search" value={currentSearch} />
-                )}
-                {currentSort && (
-                  <input type="hidden" name="sort" value={currentSort} />
-                )}
-                {currentMinRating !== undefined && (
-                  <input
-                    type="hidden"
-                    name="min_rating"
-                    value={currentMinRating.toString()}
-                  />
-                )}
+                    {RATING_PRESETS.map((preset) => {
+                      const isRatingActive = currentMinRating === preset.rating;
 
-                <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500 font-heading">
-                  Custom Range (₫)
+                      return (
+                        <Link
+                          key={preset.rating}
+                          href={buildUrl({
+                            min_rating: preset.rating.toString(),
+                            page: "1",
+                          })}
+                          className={`flex items-center justify-between px-3 py-2 rounded-xs text-xs font-semibold ${
+                            isRatingActive
+                              ? "bg-[#E0F7FC] text-[#007D9C] font-bold font-heading"
+                              : "text-slate-700 hover:bg-slate-50"
+                          }`}
+                        >
+                          <div className="flex items-center gap-1.5">
+                            <div className="flex items-center text-[#F59E0B]">
+                              {Array.from({ length: 5 }).map((_, i) => (
+                                <Star
+                                  key={i}
+                                  className={`w-3.5 h-3.5 ${
+                                    i < preset.rating
+                                      ? "fill-[#F59E0B] text-[#F59E0B]"
+                                      : "text-slate-300"
+                                  }`}
+                                />
+                              ))}
+                            </div>
+                            <span className="text-slate-700 font-medium text-sm">
+                              &amp; Up
+                            </span>
+                          </div>
+                        </Link>
+                      );
+                    })}
+                  </div>
                 </div>
-                <div className="flex items-center gap-2">
-                  <input
-                    type="number"
-                    name="min_price"
-                    defaultValue={currentMinPrice ?? ""}
-                    placeholder="Min"
-                    min="0"
-                    step="10000"
-                    className="w-full px-2.5 py-1.5 text-xs rounded-xs border border-slate-300 bg-white placeholder-slate-400 outline-none focus:border-[#007D9C]"
-                  />
-                  <span className="text-slate-400 text-xs">-</span>
-                  <input
-                    type="number"
-                    name="max_price"
-                    defaultValue={currentMaxPrice ?? ""}
-                    placeholder="Max"
-                    min="0"
-                    step="10000"
-                    className="w-full px-2.5 py-1.5 text-xs rounded-xs border border-slate-300 bg-white placeholder-slate-400 outline-none focus:border-[#007D9C]"
-                  />
+
+                {/* Quick Sort Options in Sidebar */}
+                <div className="pt-4 border-t border-slate-100">
+                  <div className="flex items-center gap-2 text-xs font-bold text-slate-900 uppercase tracking-wider font-heading pb-2.5 border-b border-slate-100 mb-2.5">
+                    <SlidersHorizontal className="w-3.5 h-3.5 text-[#007D9C]" />
+                    <span>Sort Order</span>
+                  </div>
+
+                  <div className="space-y-1">
+                    {[
+                      { label: "Default Order", val: "" },
+                      { label: "Top Customer Rated", val: "rating_desc" },
+                      { label: "Newest Arrivals", val: "newest" },
+                      { label: "Price: Low to High", val: "price_asc" },
+                      { label: "Price: High to Low", val: "price_desc" },
+                      { label: "Name: A to Z", val: "name_asc" },
+                    ].map((s) => {
+                      const isSortActive = currentSort === s.val;
+                      return (
+                        <Link
+                          key={s.label}
+                          href={buildUrl({
+                            sort: s.val ? s.val : undefined,
+                            page: "1",
+                          })}
+                          className={`flex items-center justify-between px-3 py-2 rounded-xs text-xs font-semibold ${
+                            isSortActive
+                              ? "bg-[#E0F7FC] text-[#007D9C] font-bold font-heading"
+                              : "text-slate-700 hover:bg-slate-50"
+                          }`}
+                        >
+                          <span>{s.label}</span>
+                        </Link>
+                      );
+                    })}
+                  </div>
                 </div>
-                <button
-                  type="submit"
-                  className="w-full py-1.5 px-3 rounded-xs bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold font-heading"
-                >
-                  Apply Price
-                </button>
-              </form>
-            </div>
-
-            {/* Customer Rating Filter Section */}
-            <div className="bg-white border border-slate-200/90 rounded-xs p-4 shadow-xs">
-              <div className="flex items-center justify-between pb-3 border-b border-slate-100 mb-3">
-                <div className="flex items-center gap-2 text-xs font-bold text-slate-900 uppercase tracking-wider font-heading">
-                  <Star className="w-3.5 h-3.5 text-[#F59E0B] fill-[#F59E0B]" />
-                  <span>Customer Rating</span>
-                </div>
-                {currentMinRating !== undefined && (
-                  <Link
-                    href={buildUrl({ min_rating: undefined, page: "1" })}
-                    className="text-[11px] font-semibold text-[#007D9C] hover:underline"
-                  >
-                    Clear
-                  </Link>
-                )}
-              </div>
-
-              <div className="space-y-1">
-                <Link
-                  href={buildUrl({ min_rating: undefined, page: "1" })}
-                  className={`flex items-center justify-between px-3 py-2 rounded-xs text-xs font-semibold ${
-                    currentMinRating === undefined
-                      ? "bg-[#E0F7FC] text-[#007D9C] font-bold font-heading"
-                      : "text-slate-700 hover:bg-slate-50"
-                  }`}
-                >
-                  <span>All Ratings</span>
-                </Link>
-
-                {RATING_PRESETS.map((preset) => {
-                  const isRatingActive = currentMinRating === preset.rating;
-
-                  return (
-                    <Link
-                      key={preset.rating}
-                      href={buildUrl({
-                        min_rating: preset.rating.toString(),
-                        page: "1",
-                      })}
-                      className={`flex items-center justify-between px-3 py-2 rounded-xs text-xs font-semibold ${
-                        isRatingActive
-                          ? "bg-[#E0F7FC] text-[#007D9C] font-bold font-heading"
-                          : "text-slate-700 hover:bg-slate-50"
-                      }`}
-                    >
-                      <div className="flex items-center gap-1.5">
-                        <div className="flex items-center text-[#F59E0B]">
-                          {Array.from({ length: 5 }).map((_, i) => (
-                            <Star
-                              key={i}
-                              className={`w-3.5 h-3.5 ${
-                                i < preset.rating
-                                  ? "fill-[#F59E0B] text-[#F59E0B]"
-                                  : "text-slate-300"
-                              }`}
-                            />
-                          ))}
-                        </div>
-                        <span className="text-slate-700 font-medium text-[11px]">
-                          &amp; Up
-                        </span>
-                      </div>
-                    </Link>
-                  );
-                })}
-              </div>
-            </div>
-
-            {/* Quick Sort Options in Sidebar */}
-            <div className="bg-white border border-slate-200/90 rounded-xs p-4 shadow-xs">
-              <div className="flex items-center gap-2 text-xs font-bold text-slate-900 uppercase tracking-wider font-heading pb-3 border-b border-slate-100 mb-3">
-                <SlidersHorizontal className="w-3.5 h-3.5 text-[#007D9C]" />
-                <span>Sort Order</span>
-              </div>
-
-              <div className="space-y-1">
-                {[
-                  { label: "Default Order", val: "" },
-                  { label: "Top Customer Rated", val: "rating_desc" },
-                  { label: "Newest Arrivals", val: "newest" },
-                  { label: "Price: Low to High", val: "price_asc" },
-                  { label: "Price: High to Low", val: "price_desc" },
-                  { label: "Name: A to Z", val: "name_asc" },
-                ].map((s) => {
-                  const isSortActive = currentSort === s.val;
-                  return (
-                    <Link
-                      key={s.label}
-                      href={buildUrl({
-                        sort: s.val ? s.val : undefined,
-                        page: "1",
-                      })}
-                      className={`flex items-center justify-between px-3 py-2 rounded-xs text-xs font-semibold ${
-                        isSortActive
-                          ? "bg-[#E0F7FC] text-[#007D9C] font-bold font-heading"
-                          : "text-slate-700 hover:bg-slate-50"
-                      }`}
-                    >
-                      <span>{s.label}</span>
-                    </Link>
-                  );
-                })}
               </div>
             </div>
 
@@ -564,9 +616,9 @@ export default async function ProductsPage({
               <div className="flex items-center gap-1.5 text-xs font-bold text-[#BAEAFF] font-heading">
                 <span>100% Genuine Standard</span>
               </div>
-              <p className="text-[11px] text-[#B0CDD9] leading-relaxed">
+              <p className="text-sm text-[#B0CDD9] leading-relaxed">
                 Direct nationwide fulfillment from verified distributor
-                inventory. 7-day hassle-free returns supported.
+                inventory. 30-day hassle-free returns supported.
               </p>
             </div>
             {/* Sidebar promo slot — admin-managed, position "sidebar" */}
@@ -606,40 +658,43 @@ export default async function ProductsPage({
               resultCount={pagination?.total_records ?? products.length}
             />
             {/* Subcategories Quick-Filter Horizontal Bar */}
-            {facetsData && facetsData.subcategories && facetsData.subcategories.length > 0 && (
-              <div className="flex items-center gap-2 overflow-x-auto custom-scrollbar pb-1">
-                <span className="text-xs font-bold text-slate-500 uppercase tracking-wider shrink-0 font-heading">
-                  Subcategories:
-                </span>
-                {facetsData.subcategories.map((sub) => {
-                  const isSubActive =
-                    currentCategory.toLowerCase() === sub.slug.toLowerCase() ||
-                    currentCategory.toLowerCase() === sub.uuid.toLowerCase();
-                  return (
-                    <Link
-                      key={sub.uuid}
-                      href={`/products?category=${sub.slug}`}
-                      className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold shrink-0 transition-colors ${
-                        isSubActive
-                          ? "bg-[#007D9C] text-white shadow-xs font-bold font-heading"
-                          : "bg-white border border-slate-200 text-slate-700 hover:border-[#007D9C] hover:text-[#007D9C]"
-                      }`}
-                    >
-                      <span>{sub.name}</span>
-                      <span
-                        className={`text-[10px] px-1.5 py-0.2 rounded-full ${
+            {facetsData &&
+              facetsData.subcategories &&
+              facetsData.subcategories.length > 0 && (
+                <div className="flex items-center gap-2 overflow-x-auto custom-scrollbar pb-1">
+                  <span className="text-xs font-bold text-slate-500 uppercase tracking-wider shrink-0 font-heading">
+                    Subcategories:
+                  </span>
+                  {facetsData.subcategories.map((sub) => {
+                    const isSubActive =
+                      currentCategory.toLowerCase() ===
+                        sub.slug.toLowerCase() ||
+                      currentCategory.toLowerCase() === sub.uuid.toLowerCase();
+                    return (
+                      <Link
+                        key={sub.uuid}
+                        href={`/products?category=${sub.slug}`}
+                        className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold shrink-0 transition-colors ${
                           isSubActive
-                            ? "bg-white/20 text-white"
-                            : "bg-slate-100 text-slate-500"
+                            ? "bg-[#007D9C] text-white shadow-xs font-bold font-heading"
+                            : "bg-white border border-slate-200 text-slate-700 hover:border-[#007D9C] hover:text-[#007D9C]"
                         }`}
                       >
-                        {sub.product_count}
-                      </span>
-                    </Link>
-                  );
-                })}
-              </div>
-            )}
+                        <span>{sub.name}</span>
+                        <span
+                          className={`text-[10px] px-1.5 py-0.2 rounded-full ${
+                            isSubActive
+                              ? "bg-white/20 text-white"
+                              : "bg-slate-100 text-slate-500"
+                          }`}
+                        >
+                          {sub.product_count}
+                        </span>
+                      </Link>
+                    );
+                  })}
+                </div>
+              )}
 
             {/* Filter Controls & In-Catalog Search Bar (2-Column Layout) */}
             <div className="bg-white border border-slate-200/90 rounded-xs p-3.5 flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3 shadow-xs">
@@ -665,7 +720,7 @@ export default async function ProductsPage({
                 {currentCategory && selectedCategoryObj && (
                   <Link
                     href={buildUrl({ category: undefined, page: "1" })}
-                    className="inline-flex items-center gap-1 bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200/80 text-[11px] font-semibold px-2.5 py-1 rounded-xs font-body transition-colors"
+                    className="inline-flex items-center gap-1 bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200/80 text-sm font-semibold px-2.5 py-1 rounded-xs font-body transition-colors"
                   >
                     <span>{selectedCategoryObj.category_name}</span>
                     <X className="w-3 h-3 text-slate-400 hover:text-slate-600" />
@@ -674,7 +729,7 @@ export default async function ProductsPage({
                 {currentSearch && (
                   <Link
                     href={buildUrl({ search: undefined, page: "1" })}
-                    className="inline-flex items-center gap-1 bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200/80 text-[11px] font-semibold px-2.5 py-1 rounded-xs font-body transition-colors"
+                    className="inline-flex items-center gap-1 bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200/80 text-sm font-semibold px-2.5 py-1 rounded-xs font-body transition-colors"
                   >
                     <span>Search: &quot;{currentSearch}&quot;</span>
                     <X className="w-3 h-3 text-slate-400 hover:text-slate-600" />
@@ -688,7 +743,7 @@ export default async function ProductsPage({
                       max_price: undefined,
                       page: "1",
                     })}
-                    className="inline-flex items-center gap-1 bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200/80 text-[11px] font-semibold px-2.5 py-1 rounded-xs font-body transition-colors"
+                    className="inline-flex items-center gap-1 bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200/80 text-sm font-semibold px-2.5 py-1 rounded-xs font-body transition-colors"
                   >
                     <span>
                       Price:{" "}
@@ -704,7 +759,7 @@ export default async function ProductsPage({
                 {currentMinRating !== undefined && (
                   <Link
                     href={buildUrl({ min_rating: undefined, page: "1" })}
-                    className="inline-flex items-center gap-1 bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200/80 text-[11px] font-semibold px-2.5 py-1 rounded-xs font-body transition-colors"
+                    className="inline-flex items-center gap-1 bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200/80 text-sm font-semibold px-2.5 py-1 rounded-xs font-body transition-colors"
                   >
                     <span>Rating: {currentMinRating}★ &amp; up</span>
                     <X className="w-3 h-3 text-slate-400 hover:text-slate-600" />
@@ -722,10 +777,12 @@ export default async function ProductsPage({
                         key={`${k}-${val}`}
                         href={buildUrl({
                           [`spec_${k}`]:
-                            remaining.length > 0 ? remaining.join(",") : undefined,
+                            remaining.length > 0
+                              ? remaining.join(",")
+                              : undefined,
                           page: "1",
                         })}
-                        className="inline-flex items-center gap-1 bg-[#E0F7FC] hover:bg-[#D0F2F9] text-[#007D9C] border border-[#B3E5FC] text-[11px] font-bold px-2.5 py-1 rounded-xs font-body transition-colors"
+                        className="inline-flex items-center gap-1 bg-[#E0F7FC] hover:bg-[#D0F2F9] text-[#007D9C] border border-[#B3E5FC] text-sm font-bold px-2.5 py-1 rounded-xs font-body transition-colors"
                       >
                         <span>
                           {k}: {val}
@@ -738,7 +795,7 @@ export default async function ProductsPage({
                 {currentSort && (
                   <Link
                     href={buildUrl({ sort: undefined, page: "1" })}
-                    className="inline-flex items-center gap-1 bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200/80 text-[11px] font-semibold px-2.5 py-1 rounded-xs font-body transition-colors"
+                    className="inline-flex items-center gap-1 bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200/80 text-sm font-semibold px-2.5 py-1 rounded-xs font-body transition-colors"
                   >
                     <span>
                       Sort:{" "}
@@ -788,7 +845,7 @@ export default async function ProductsPage({
                   ({pagination.total_records} total items)
                 </p>
 
-                <div className="flex items-center gap-1.5 font-heading">
+                <div className="flex items-center gap-1.5 font-medium">
                   {pagination.has_prev ? (
                     <Link
                       href={buildUrl({

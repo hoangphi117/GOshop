@@ -512,7 +512,7 @@ export function ShippingTimeline({
                 This order has been cancelled. Any active carrier shipments have
                 been voided.
               </p>
-              <p className='pt-1 font-mono text-[11px] font-medium text-destructive/80'>
+              <p className='pt-1 font-mono text-sm font-medium text-destructive/80'>
                 Updated on: {formatDateTime(order.created_at)}
               </p>
             </div>

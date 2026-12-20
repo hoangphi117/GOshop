@@ -31,7 +31,7 @@ function splitRemainingMs(ms: number): TimeParts {
   return { hours, minutes, seconds, ended: false };
 }
 
-const PAGE_SIZE = 4;
+const PAGE_SIZE = 5;
 
 export function FlashDeals({ campaign }: FlashDealsProps) {
   const router = useRouter();
@@ -101,57 +101,44 @@ export function FlashDeals({ campaign }: FlashDealsProps) {
   return (
     <section
       id="deals"
-      className="w-full max-w-7xl mx-auto px-4 sm:px-6 mt-1 mb-12 sm:mb-16"
+      aria-label="Flash Sale"
+      className="w-full max-w-7xl mx-auto px-4 sm:px-6 mb-4"
     >
-      <div className="w-full bg-gradient-to-r from-white via-slate-50/80 to-white border-2 border-[#F26522]/20 rounded-md p-6 sm:p-8 shadow-sm">
-        {/* Header with server-synced countdown */}
-        <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4 pb-6 border-b border-slate-200/80">
-          <div className="flex items-center gap-3">
-            <div className="w-11 h-11 rounded-xl bg-[#F26522] text-white flex items-center justify-center shadow-md shrink-0">
-              <Zap className="w-6 h-6 fill-white text-white" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2 flex-wrap">
-                <h2 className="text-xl sm:text-2xl font-extrabold text-slate-900 uppercase tracking-tight font-heading">
-                  {campaign.title}
-                </h2>
-                <span className="inline-flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-[#F26522]/10 text-[#F26522]">
-                  Flash Sale
-                </span>
-              </div>
-              <p className="text-xs sm:text-sm text-slate-500 font-body mt-0.5">
-                Limited-time slots reserved at checkout. Coupons do not apply to
-                flash sale items.
-              </p>
-            </div>
+      <div className="w-full bg-[#005B73] rounded-md p-4 sm:p-5">
+        {/* Header with server-synced countdown & pagination */}
+        <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-3 pb-4">
+          <div className="flex items-center gap-2.5 flex-wrap">
+            <h2 className="text-xl sm:text-2xl font-bold text-white uppercase tracking-tight font-heading leading-tight">
+              {campaign.title}
+            </h2>
           </div>
 
           {/* Dynamic Countdown Clock + Optional Pagination */}
-          <div className="flex flex-wrap items-center gap-3">
-            <div className="flex items-center gap-2 bg-[#071F2C] text-white px-4 py-2 rounded-lg shadow-xs font-body">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <div className="flex items-center gap-2 bg-[#071F2C]/90 text-white px-3 py-1.5 rounded-lg font-body">
               {timeLeft.ended ? (
-                <span className="text-xs font-extrabold uppercase tracking-wider text-rose-400">
+                <span className="text-xs font-bold uppercase text-rose-300">
                   Ended
                 </span>
               ) : (
                 <>
-                  <span className="text-[11px] font-bold text-[#E0F7FC] mr-1 uppercase tracking-wider">
+                  <span className="text-xs font-semibold text-[#CCF2FB] uppercase">
                     <span className="sr-only">Flash sale ends in </span>
-                    <span aria-hidden="true">ENDS IN:</span>
+                    <span aria-hidden="true">Ends in</span>
                   </span>
                   <div
-                    className="flex items-center gap-1.5 font-bold text-sm font-heading"
+                    className="flex items-center gap-1 font-medium text-sm sm:text-base tabular-nums font-heading"
                     suppressHydrationWarning
                   >
-                    <span className="bg-white/10 px-2 py-1 rounded text-[#00ADD8]">
+                    <span className="bg-white/15 px-1.5 py-0.5 rounded-[4px] text-[#7CE7FF]">
                       {pad(timeLeft.hours)}
                     </span>
                     <span aria-hidden="true">:</span>
-                    <span className="bg-white/10 px-2 py-1 rounded text-[#00ADD8]">
+                    <span className="bg-white/15 px-1.5 py-0.5 rounded-[4px] text-[#7CE7FF]">
                       {pad(timeLeft.minutes)}
                     </span>
                     <span aria-hidden="true">:</span>
-                    <span className="bg-[#F26522] px-2 py-1 rounded text-white">
+                    <span className="bg-[#F26522] px-1.5 py-0.5 rounded-[4px] text-white">
                       {pad(timeLeft.seconds)}
                     </span>
                   </div>
@@ -166,11 +153,11 @@ export function FlashDeals({ campaign }: FlashDealsProps) {
                   onClick={() => setPage((p) => Math.max(0, p - 1))}
                   disabled={safePage === 0}
                   aria-label="Previous flash deals"
-                  className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-700 shadow-xs transition-colors hover:border-[#F26522]/50 hover:text-[#F26522] disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
+                  className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-white/15 text-white transition-colors hover:bg-white/25 disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
                 >
                   <ChevronLeft className="h-4 w-4" />
                 </button>
-                <span className="min-w-[3.25rem] text-center text-xs font-bold tabular-nums text-slate-600 font-heading">
+                <span className="min-w-[2.75rem] text-center text-xs font-semibold tabular-nums text-white/90 font-heading">
                   {safePage + 1} / {totalPages}
                 </span>
                 <button
@@ -180,7 +167,7 @@ export function FlashDeals({ campaign }: FlashDealsProps) {
                   }
                   disabled={safePage >= totalPages - 1}
                   aria-label="Next flash deals"
-                  className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-700 shadow-xs transition-colors hover:border-[#F26522]/50 hover:text-[#F26522] disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
+                  className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-white/15 text-white transition-colors hover:bg-white/25 disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
                 >
                   <ChevronRight className="h-4 w-4" />
                 </button>
@@ -189,8 +176,8 @@ export function FlashDeals({ campaign }: FlashDealsProps) {
           </div>
         </div>
 
-        {/* Flash Sale Items Grid */}
-        <div className="w-full grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 pt-6">
+        {/* Fixed 5-column compact Flash Sale Grid (never shrinks when < 5 items) */}
+        <div className="w-full grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5 sm:gap-3">
           {visibleItems.map((item) => {
             const hasDiscount =
               item.original_price > 0 && item.sale_price < item.original_price;
@@ -209,7 +196,10 @@ export function FlashDeals({ campaign }: FlashDealsProps) {
             const sold = Math.max(0, item.quota - remaining);
             const soldPercent =
               item.quota > 0
-                ? Math.max(0, Math.min(100, Math.round((sold / item.quota) * 100)))
+                ? Math.max(
+                    0,
+                    Math.min(100, Math.round((sold / item.quota) * 100)),
+                  )
                 : 100;
             const isSoldOut = remaining <= 0 || timeLeft.ended;
             const href = item.variant_uuid
@@ -220,20 +210,15 @@ export function FlashDeals({ campaign }: FlashDealsProps) {
               <Link
                 key={`${item.product_uuid}-${item.variant_uuid || "all"}`}
                 href={href}
-                className={`bg-white rounded-2xl p-4 border border-slate-200/90 hover:border-[#F26522]/50 hover:shadow-xl transition-all duration-300 flex flex-col justify-between group cursor-pointer ${
+                className={`bg-white rounded-md p-2.5 sm:p-3 border border-transparent hover:border-[#F26522]/60 transition-colors flex flex-col justify-between group cursor-pointer ${
                   isSoldOut ? "opacity-75" : ""
                 }`}
               >
                 <div>
-                  <div className="relative w-full aspect-square bg-slate-50 rounded-xl overflow-hidden mb-3.5 border border-slate-100">
-                    {discountPercent > 0 && (
-                      <span className="absolute top-2.5 left-2.5 bg-[#F26522] text-white text-[11px] font-black px-2 py-0.5 rounded-md z-10 shadow-xs font-heading">
-                        -{discountPercent}%
-                      </span>
-                    )}
+                  <div className="relative w-full aspect-[4/3] bg-[#FAFAFA] rounded-[6px] overflow-hidden mb-2">
                     {isSoldOut && (
-                      <div className="absolute inset-0 bg-slate-900/40 z-10 flex items-center justify-center">
-                        <span className="bg-slate-900 text-white text-xs font-extrabold uppercase tracking-wider px-3 py-1 rounded-md">
+                      <div className="absolute inset-0 bg-slate-900/45 z-10 flex items-center justify-center">
+                        <span className="bg-slate-900 text-white text-sm font-bold uppercase px-2.5 py-1 rounded-[4px]">
                           {timeLeft.ended ? "Ended" : "Sold Out"}
                         </span>
                       </div>
@@ -242,53 +227,53 @@ export function FlashDeals({ campaign }: FlashDealsProps) {
                       src={imageUrl}
                       alt={item.product_name}
                       fill
-                      sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw"
-                      className="object-cover"
+                      sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 20vw"
+                      className="object-contain p-1.5"
                     />
                   </div>
 
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-[11px] font-bold text-[#F26522] uppercase tracking-wider font-heading">
-                      Flash Deal
-                    </span>
-                    <span className="text-[10px] font-semibold text-slate-500">
-                      Limit {item.per_user_limit}/customer
-                    </span>
-                  </div>
-                  <h3 className="text-sm font-bold text-slate-900 line-clamp-1 group-hover:text-[#007D9C] transition-colors font-heading mt-0.5">
+                  <h3 className="text-sm leading-[20px] font-semibold text-[#262626] line-clamp-2 group-hover:text-[#007D9C] transition-colors font-heading min-h-[2.5rem]">
                     {item.product_name}
                   </h3>
-                  <div className="flex items-baseline gap-2 mt-1.5">
-                    <span className="text-base font-extrabold text-[#F26522] font-heading">
+
+                  <div className="mt-1.5 flex flex-col">
+                    <span className="text-base sm:text-lg font-bold text-[#F26522] font-heading">
                       {formatCurrency(item.sale_price)}
                     </span>
                     {hasDiscount && (
-                      <span className="text-xs text-slate-400 line-through font-body">
-                        {formatCurrency(item.original_price)}
-                      </span>
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        <span className="text-[13px] text-[#737373] line-through font-body truncate">
+                          {formatCurrency(item.original_price)}
+                        </span>
+                        {discountPercent > 0 && (
+                          <span className="text-xs font-bold text-[#262626] font-heading shrink-0">
+                            -{discountPercent}%
+                          </span>
+                        )}
+                      </div>
                     )}
                   </div>
                 </div>
 
-                {/* Live Quota Progress Bar */}
-                <div className="mt-4 pt-3 border-t border-slate-100">
-                  <div className="flex justify-between text-[11px] font-bold mb-1 font-heading">
+                {/* Compact Live Quota Progress Bar */}
+                <div className="mt-2.5 pt-2 border-t border-[#F0F0F0]">
+                  <div className="flex justify-between text-xs font-medium mb-1 font-body">
                     <span
                       className={
                         remaining > 0
-                          ? "text-[#F26522]"
-                          : "text-slate-500 font-semibold"
+                          ? "text-[#D94A00] font-semibold"
+                          : "text-[#737373]"
                       }
                     >
-                      {remaining > 0 ? `Only ${remaining} left` : "Sold out"}
+                      {remaining > 0 ? `${remaining} left` : "Sold out"}
                     </span>
-                    <span className="text-slate-500">
-                      Sold {sold} / {item.quota}
+                    <span className="text-[#737373] tabular-nums">
+                      {sold}/{item.quota}
                     </span>
                   </div>
-                  <div className="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+                  <div className="w-full h-1.5 bg-[#FFF0E8] rounded-full overflow-hidden">
                     <div
-                      className="h-full bg-gradient-to-r from-[#00ADD8] to-[#F26522] rounded-full transition-all"
+                      className="h-full bg-[#F26522] rounded-full transition-[width] duration-300"
                       style={{ width: `${soldPercent}%` }}
                     />
                   </div>

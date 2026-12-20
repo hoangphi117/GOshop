@@ -93,14 +93,13 @@ export function HeroBanner({
     <section
       id="hero-banner"
       aria-label="Hero Showcase"
-      className="w-full bg-white py-3 sm:py-4 lg:py-6"
+      className="w-full bg-white border-b border-[#ECECEC] py-3 sm:py-4 mb-4"
     >
-      {/* Vùng chứa bọc ngoài chiếm full width, bên trong giới hạn max-w-7xl */}
       <div className="w-full max-w-7xl mx-auto px-4 sm:px-6">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-3">
-          {/* CỘT TRÁI (8/12): SLIDER BANNER LỚN */}
+          {/* Left column (8/12): main hero carousel */}
           <div
-            className="lg:col-span-8 relative group overflow-hidden rounded-sm bg-slate-100 aspect-[16/9] sm:aspect-[21/9] lg:aspect-auto lg:h-[320px] xl:h-[350px]"
+            className="lg:col-span-8 relative group overflow-hidden rounded-[10px] bg-slate-100 aspect-[16/9] sm:aspect-[21/9] lg:aspect-auto lg:h-[340px] xl:h-[370px]"
             onMouseEnter={() => setIsHovered(true)}
             onMouseLeave={() => setIsHovered(false)}
           >
@@ -139,18 +138,18 @@ export function HeroBanner({
                   type="button"
                   onClick={prevSlide}
                   aria-label="Previous banner"
-                  className="absolute left-0 top-1/2 -translate-y-1/2 z-20 bg-black/30 hover:bg-black/55 text-white w-8 h-14 sm:w-10 sm:h-16 flex items-center justify-center rounded-r-sm opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity cursor-pointer"
+                  className="absolute left-3 top-1/2 -translate-y-1/2 z-20 bg-black/40 hover:bg-black/65 text-white w-9 h-9 rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity cursor-pointer"
                 >
-                  <ChevronLeft className="w-6 h-6" />
+                  <ChevronLeft className="w-5 h-5" />
                 </button>
 
                 <button
                   type="button"
                   onClick={nextSlide}
                   aria-label="Next banner"
-                  className="absolute right-0 top-1/2 -translate-y-1/2 z-20 bg-black/30 hover:bg-black/55 text-white w-8 h-14 sm:w-10 sm:h-16 flex items-center justify-center rounded-l-sm opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity cursor-pointer"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 z-20 bg-black/40 hover:bg-black/65 text-white w-9 h-9 rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity cursor-pointer"
                 >
-                  <ChevronRight className="w-6 h-6" />
+                  <ChevronRight className="w-5 h-5" />
                 </button>
 
                 {/* Slide indicators */}
@@ -165,10 +164,10 @@ export function HeroBanner({
                       className="min-w-6 min-h-6 flex items-center justify-center cursor-pointer"
                     >
                       <span
-                        className={`h-2.5 rounded-full transition-all border border-white/60 ${
+                        className={`h-2 rounded-full transition-[width,background-color] duration-200 border border-white/70 ${
                           idx === currentSlide
                             ? "w-6 bg-[#00ADD8] border-[#00ADD8]"
-                            : "w-2.5 bg-white/60 hover:bg-white"
+                            : "w-2 bg-white/65 hover:bg-white"
                         }`}
                       />
                     </button>
@@ -178,13 +177,13 @@ export function HeroBanner({
             )}
           </div>
 
-          {/* CỘT PHẢI (4/12): 2 BANNER PHỤ XẾP CHỒNG */}
-          <div className="lg:col-span-4 grid grid-cols-2 lg:grid-cols-1 lg:grid-rows-2 gap-3 lg:h-[320px] xl:h-[350px]">
+          {/* Right column (4/12): 2 stacked sub-banners */}
+          <div className="lg:col-span-4 grid grid-cols-2 lg:grid-cols-1 lg:grid-rows-2 gap-3 lg:h-[340px] xl:h-[370px]">
             {resolvedRightBanners.map((item, idx) => (
               <Link
                 key={item.uuid || idx}
                 href={normalizeBannerUrl(item.link_url)}
-                className="relative w-full h-32 sm:h-40 lg:h-full overflow-hidden rounded-sm bg-slate-100 block group/sub"
+                className="relative w-full h-32 sm:h-40 lg:h-full overflow-hidden rounded-[10px] bg-slate-100 block group/sub"
                 aria-label={item.title || `Sub banner ${idx + 1}`}
               >
                 <Image

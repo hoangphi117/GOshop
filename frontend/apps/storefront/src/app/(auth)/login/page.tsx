@@ -128,7 +128,7 @@ export default function LoginPage() {
       const message =
         err instanceof Error
           ? err.message
-          : "An error occurred during sign in.";
+          : "Unable to sign in right now. Check your connection and try again.";
       setGeneralError(message);
     } finally {
       setLoading(false);
@@ -196,7 +196,7 @@ export default function LoginPage() {
                 />
               </div>
               {fieldErrors.email && (
-                <p className="text-[11px] font-medium text-rose-600 flex items-center gap-1 mt-0.5">
+                <p className="text-sm font-medium text-rose-600 flex items-center gap-1 mt-0.5">
                   <AlertCircle className="w-3 h-3 shrink-0" />
                   <span>{fieldErrors.email}</span>
                 </p>
@@ -253,7 +253,7 @@ export default function LoginPage() {
                 </button>
               </div>
               {fieldErrors.password && (
-                <p className="text-[11px] font-medium text-rose-600 flex items-center gap-1 mt-0.5">
+                <p className="text-sm font-medium text-rose-600 flex items-center gap-1 mt-0.5">
                   <AlertCircle className="w-3 h-3 shrink-0" />
                   <span>{fieldErrors.password}</span>
                 </p>
@@ -284,7 +284,7 @@ export default function LoginPage() {
 
           <div className="relative my-6 flex items-center justify-center">
             <div className="w-full h-px bg-[#E2E7FF]" />
-            <span className="absolute px-3 bg-white font-bold text-[11px] text-[#6F797E] tracking-wider uppercase">
+            <span className="absolute px-3 bg-white font-bold text-sm text-[#6F797E] tracking-wider uppercase">
               OR CONTINUE WITH
             </span>
           </div>

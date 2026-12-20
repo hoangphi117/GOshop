@@ -8,10 +8,16 @@ import {
   ImageIcon,
   ExternalLink,
 } from 'lucide-react'
-import { DashboardHeader } from '@/components/layout/dashboard-header'
-import { Main } from '@/components/layout/main'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
 import {
   Table,
   TableBody,
@@ -20,15 +26,9 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
-import { Badge } from '@/components/ui/badge'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select'
 import { DataTablePagination } from '@/components/data-table'
+import { DashboardHeader } from '@/components/layout/dashboard-header'
+import { Main } from '@/components/layout/main'
 import { useAdminReturns } from '../orders/hooks/use-returns'
 import { formatCurrency, formatDateTime } from '../orders/order-utils'
 import { RETURN_STATUS_MAP, type AdminReturnSummary } from '../orders/types'
@@ -94,8 +94,9 @@ export function Returns() {
                 Return Requests
               </h2>
             </div>
-            <p className='text-muted-foreground text-xs sm:text-sm mt-1'>
-              Inspect returned items, manage approval decisions, restock inventory, and process customer refunds.
+            <p className='mt-1 text-xs text-muted-foreground sm:text-sm'>
+              Inspect returned items, manage approval decisions, restock
+              inventory, and process customer refunds.
             </p>
           </div>
         </div>
@@ -104,10 +105,10 @@ export function Returns() {
         <div className='flex flex-wrap items-center justify-between gap-3'>
           <form
             onSubmit={handleSearchSubmit}
-            className='flex items-center gap-2 max-w-sm flex-1'
+            className='flex max-w-sm flex-1 items-center gap-2'
           >
             <div className='relative flex-1'>
-              <SearchIcon className='absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground' />
+              <SearchIcon className='absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground' />
               <Input
                 placeholder='Search order #, customer name, reason...'
                 className='pl-9'
@@ -127,7 +128,7 @@ export function Returns() {
                 value={statusFilter}
                 onValueChange={handleStatusFilterChange}
               >
-                <SelectTrigger className='w-[170px] h-9 text-xs'>
+                <SelectTrigger className='h-9 w-[170px] text-xs'>
                   <SelectValue placeholder='All Return Statuses' />
                 </SelectTrigger>
                 <SelectContent>
@@ -198,24 +199,26 @@ export function Returns() {
                   return (
                     <TableRow
                       key={item.return_uuid}
-                      className='cursor-pointer hover:bg-muted/50 transition-colors'
+                      className='cursor-pointer transition-colors hover:bg-muted/50'
                       onClick={() => handleOpenOrderDetail(item.order_uuid)}
                     >
-                      <TableCell className='font-mono font-medium text-xs'>
+                      <TableCell className='font-mono text-xs font-medium'>
                         <span className='font-semibold text-foreground'>
                           #{item.order_number}
                         </span>
-                        <div className='text-[10px] text-muted-foreground font-normal truncate max-w-[120px]'>
+                        <div className='max-w-[120px] truncate text-[10px] font-normal text-muted-foreground'>
                           {item.return_uuid.slice(0, 8)}...
                         </div>
                       </TableCell>
 
                       <TableCell>
-                        <div className='font-medium text-xs sm:text-sm'>
-                          {item.customer_name || item.user_fullname || 'Customer'}
+                        <div className='text-xs font-medium sm:text-sm'>
+                          {item.customer_name ||
+                            item.user_fullname ||
+                            'Customer'}
                         </div>
                         {(item.customer_email || item.user_email) && (
-                          <div className='text-xs text-muted-foreground truncate max-w-[150px]'>
+                          <div className='max-w-[150px] truncate text-xs text-muted-foreground'>
                             {item.customer_email || item.user_email}
                           </div>
                         )}
@@ -223,12 +226,12 @@ export function Returns() {
 
                       <TableCell>
                         <div
-                          className='text-xs font-medium text-foreground truncate max-w-[200px]'
+                          className='max-w-[200px] truncate text-xs font-medium text-foreground'
                           title={item.reason}
                         >
                           {item.reason}
                         </div>
-                        <div className='mt-1 flex items-center gap-2 text-[11px] text-muted-foreground'>
+                        <div className='mt-1 flex items-center gap-2 text-sm text-muted-foreground'>
                           {item.images && item.images.length > 0 && (
                             <span className='inline-flex items-center gap-1'>
                               <ImageIcon className='size-3 text-muted-foreground' />
@@ -249,7 +252,7 @@ export function Returns() {
                             <div className='text-xs font-semibold text-foreground'>
                               {item.shipping_provider || 'Carrier'}
                             </div>
-                            <div className='font-mono text-[11px] text-muted-foreground'>
+                            <div className='font-mono text-sm text-muted-foreground'>
                               {item.shipping_code}
                             </div>
                           </div>
@@ -260,17 +263,20 @@ export function Returns() {
                         )}
                       </TableCell>
 
-                      <TableCell className='font-semibold text-xs sm:text-sm'>
+                      <TableCell className='text-xs font-semibold sm:text-sm'>
                         {formatCurrency(item.total_amount)}
                       </TableCell>
 
                       <TableCell>
-                        <Badge variant={statusConfig.variant} className='text-xs'>
+                        <Badge
+                          variant={statusConfig.variant}
+                          className='text-xs'
+                        >
                           {statusConfig.label}
                         </Badge>
                       </TableCell>
 
-                      <TableCell className='text-muted-foreground text-xs'>
+                      <TableCell className='text-xs text-muted-foreground'>
                         {formatDateTime(item.updated_at || item.created_at)}
                       </TableCell>
 
@@ -279,7 +285,7 @@ export function Returns() {
                           <Button
                             variant='outline'
                             size='sm'
-                            className='h-7 text-xs gap-1'
+                            className='h-7 gap-1 text-xs'
                             onClick={(e) => {
                               e.stopPropagation()
                               handleOpenOrderDetail(item.order_uuid)

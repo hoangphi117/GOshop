@@ -83,7 +83,7 @@ export function PrintBillDialog({ orderUuid, shippingCode }: PrintBillDialogProp
                     <div className='text-xs font-semibold flex items-center gap-1.5'>
                       <FileText className='size-3.5 text-primary' /> Standard A5 Format
                     </div>
-                    <p className='text-[11px] text-muted-foreground'>
+                    <p className='text-sm text-muted-foreground'>
                       Recommended for standard laser & inkjet printers (A5 / A4)
                     </p>
                   </div>
@@ -103,7 +103,7 @@ export function PrintBillDialog({ orderUuid, shippingCode }: PrintBillDialogProp
                     <div className='text-xs font-semibold flex items-center gap-1.5'>
                       <FileText className='size-3.5 text-primary' /> Thermal 80x80 mm
                     </div>
-                    <p className='text-[11px] text-muted-foreground'>
+                    <p className='text-sm text-muted-foreground'>
                       Square label for 80mm thermal receipt & barcode printers
                     </p>
                   </div>
@@ -124,7 +124,7 @@ export function PrintBillDialog({ orderUuid, shippingCode }: PrintBillDialogProp
                     <div className='text-xs font-semibold flex items-center gap-1.5'>
                       <FileText className='size-3.5 text-primary' /> Compact 52x70 mm
                     </div>
-                    <p className='text-[11px] text-muted-foreground'>
+                    <p className='text-sm text-muted-foreground'>
                       Mini barcode label for compact shipping stickers
                     </p>
                   </div>
