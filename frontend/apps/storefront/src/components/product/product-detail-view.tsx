@@ -317,6 +317,9 @@ export function ProductDetailView({
                   <img
                     src={activeImage}
                     alt={product.name}
+                    fetchPriority="high"
+                    loading="eager"
+                    decoding="async"
                     className="w-full h-full object-contain"
                   />
                   <span className="absolute bottom-2 right-2 inline-flex items-center gap-1 px-2 py-1 rounded-[4px] bg-black/55 text-white text-sm font-medium opacity-0 group-hover:opacity-100 transition-opacity">
@@ -567,7 +570,7 @@ export function ProductDetailView({
                     onClick={() => setSelectedVariantUuid(undefined)}
                     className={`flex items-center gap-2 px-2.5 py-1.5 rounded-[6px] border text-xs font-medium transition-colors cursor-pointer ${
                       !selectedVariantUuid
-                        ? "border-[#007D9C] bg-[#E6F7FB]/70 text-[#007D9C] font-semibold"
+                        ? "border-[#007D9C] bg-[#E6F7FB]/70 text-[#00637C] font-semibold"
                         : "border-[#E5E5E5] hover:border-[#007D9C]/50 bg-white text-[#262626]"
                     }`}
                   >
@@ -607,7 +610,7 @@ export function ProductDetailView({
                         }
                         className={`flex items-center gap-2 px-2.5 py-1.5 rounded-[6px] border text-xs font-medium transition-colors ${
                           isSelected
-                            ? "border-[#007D9C] bg-[#E6F7FB]/70 text-[#007D9C] font-semibold cursor-pointer"
+                            ? "border-[#007D9C] bg-[#E6F7FB]/70 text-[#00637C] font-semibold cursor-pointer"
                             : isVariantAvailable
                               ? "border-[#E5E5E5] hover:border-[#007D9C]/50 bg-white text-[#262626] cursor-pointer"
                               : "border-[#ECECEC] bg-[#FAFAFA] text-[#A3A3A3] opacity-60 cursor-not-allowed"
@@ -689,7 +692,7 @@ export function ProductDetailView({
                 disabled={!isInStock}
                 className={`flex items-center justify-center gap-2 font-heading font-semibold text-base h-12 px-5 rounded-[6px] transition-colors ${
                   isInStock
-                    ? "bg-[#F26522] hover:bg-[#D94E0F] text-white cursor-pointer"
+                    ? "bg-[#C2410C] hover:bg-[#9A3412] text-white cursor-pointer"
                     : "bg-[#E5E5E5] text-[#A3A3A3] cursor-not-allowed"
                 }`}
               >

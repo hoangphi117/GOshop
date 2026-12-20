@@ -68,7 +68,7 @@ export function RecentlyViewedShelf({ excludeUuid }: RecentlyViewedShelfProps) {
           <h2 className="text-lg sm:text-xl font-bold text-[#0F172A] tracking-tight">
             Recently Viewed
           </h2>
-          <p className="text-xs text-[#64748B]">
+          <p className="text-xs text-[#475569]">
             Pick up where you left off.
           </p>
         </div>

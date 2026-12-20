@@ -65,8 +65,18 @@ set_image GOSHOP_EMBEDDER_IMAGE "$REGISTRY/embedder:$IMAGE_TAG"
 docker network inspect goshop >/dev/null 2>&1 || docker network create goshop
 
 # Pull first: if the registry is unreachable or the tag is missing, this aborts
-# with the old containers still serving traffic.
-docker compose "${COMPOSE_ARGS[@]}" pull backend embedder
+# with the old containers still serving traffic. Retry transient GHCR timeouts.
+for attempt in 1 2 3; do
+  if docker compose "${COMPOSE_ARGS[@]}" pull backend embedder; then
+    break
+  fi
+  if [ "$attempt" -eq 3 ]; then
+    echo "::error::Failed to pull images after 3 attempts" >&2
+    exit 1
+  fi
+  echo "Pull failed (attempt $attempt/3), retrying in 10s..." >&2
+  sleep 10
+done
 docker compose "${COMPOSE_ARGS[@]}" up -d --no-build --remove-orphans
 
 echo "waiting for goshop-backend to report healthy (start_period is 240s)..."
