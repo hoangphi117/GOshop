@@ -41,7 +41,7 @@ export function prefersJson(headers: { get(name: string): string | null }): bool
   return (headers.get('accept') || '').includes('application/json')
 }
 
-export function extractErrorMessage(errData: unknown, fallback = 'An error occurred'): string {
+export function extractErrorMessage(errData: unknown, fallback = 'Request failed. Please check your connection and try again.'): string {
   if (!errData) return fallback
   if (typeof errData === 'string') return errData
   if (typeof errData === 'object' && errData !== null) {

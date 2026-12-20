@@ -3,7 +3,7 @@
 import React, { useState, useEffect, useRef } from "react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { Search, X, Loader2, Tag, ArrowRight, Sparkles, History } from "lucide-react";
+import { Search, X, Loader2, Tag, ArrowRight, History } from "lucide-react";
 import { ProductSuggestion } from "@/lib/api-server";
 import { API_BASE_URL, API_KEY, MEILISEARCH_URL, MEILISEARCH_SEARCH_KEY } from "@/lib/api";
 import { formatCurrency } from "@/lib/format";
@@ -289,67 +289,85 @@ export function SearchAutocomplete({
       }`}
     >
       <form onSubmit={handleSubmit} className="relative w-full group">
-        <div className="relative flex items-center w-full">
-          <Search
-            className={`${
-              isCompact
-                ? "w-3.5 h-3.5 text-slate-400 left-3"
-                : "w-4 h-4 text-[#007D9C] left-3.5"
-            } absolute top-1/2 -translate-y-1/2 pointer-events-none transition-colors`}
-          />
-          <input
-            ref={inputRef}
-            type="text"
-            value={query}
-            onChange={(e) => {
-              setQuery(e.target.value);
-              setIsOpen(true);
-            }}
-            onFocus={() => {
-              if (query.trim().length > 0 || visibleRecents.length > 0) setIsOpen(true);
-            }}
-            onKeyDown={handleKeyDown}
-            placeholder={
-              placeholder ||
-              (isCompact ? "Filter within results..." : "Search GOshop")
-            }
-            className={
-              isCompact
-                ? "w-full pl-9 pr-8 py-1.5 rounded-xs border border-slate-300 bg-white text-xs text-slate-900 placeholder-slate-400 outline-none focus:border-[#007D9C] focus:ring-1 focus:ring-[#007D9C] font-body transition-colors"
-                : "w-full pl-10 pr-28 py-2 rounded-md text-xs text-slate-900 outline-none border-0 bg-white shadow-xs focus:ring-2 focus:ring-[#00ADD8] transition-all font-body placeholder:text-slate-400"
-            }
-          />
-
-          {isLoading ? (
-            <Loader2
-              className={`${
-                isCompact
-                  ? "w-3.5 h-3.5 right-2.5 text-[#00ADD8]"
-                  : "w-3.5 h-3.5 right-3.5 text-[#00ADD8]"
-              } absolute top-1/2 -translate-y-1/2 animate-spin`}
-            />
-          ) : query ? (
-            <button
-              type="button"
-              onClick={() => {
-                setQuery("");
-                setSuggestions([]);
-                setIsOpen(false);
-                inputRef.current?.focus();
-                if (isCompact) {
-                  router.push(buildUrl(""));
-                }
+        <div
+          className={
+            isCompact
+              ? "relative flex items-center w-full"
+              : "relative flex items-stretch w-full rounded-md overflow-hidden bg-white shadow-xs focus-within:ring-2 focus-within:ring-[#00ADD8]"
+          }
+        >
+          <div className="relative flex-1 flex items-center min-w-0">
+            {isCompact && (
+              <Search className="w-3.5 h-3.5 text-slate-400 left-3 absolute top-1/2 -translate-y-1/2 pointer-events-none transition-colors" />
+            )}
+            <input
+              ref={inputRef}
+              type="text"
+              aria-label={
+                placeholder ||
+                (isCompact ? "Filter within results" : "Search GOshop")
+              }
+              value={query}
+              onChange={(e) => {
+                setQuery(e.target.value);
+                setIsOpen(true);
               }}
-              className={`${
+              onFocus={() => {
+                if (query.trim().length > 0 || visibleRecents.length > 0) setIsOpen(true);
+              }}
+              onKeyDown={handleKeyDown}
+              placeholder={
+                placeholder ||
+                (isCompact ? "Filter within results..." : "Search GOshop")
+              }
+              className={
                 isCompact
-                  ? "p-1 text-slate-400 hover:text-slate-600 rounded-full hover:bg-slate-100 right-1.5"
-                  : "p-1 text-slate-400 hover:text-slate-600 rounded-full hover:bg-slate-200/60 right-2.5"
-              } absolute top-1/2 -translate-y-1/2 cursor-pointer transition-colors`}
-              aria-label="Clear search query"
+                  ? "w-full pl-9 pr-8 py-1.5 rounded-xs border border-slate-300 bg-white text-xs text-slate-900 placeholder-slate-400 outline-none focus:border-[#007D9C] focus:ring-1 focus:ring-[#007D9C] font-body transition-colors"
+                  : "w-full pl-3.5 pr-9 py-2 text-xs text-slate-900 outline-none border-0 bg-transparent font-body placeholder:text-slate-400"
+              }
+            />
+
+            {isLoading ? (
+              <Loader2
+                className={`${
+                  isCompact
+                    ? "w-3.5 h-3.5 right-2.5 text-[#00ADD8]"
+                    : "w-3.5 h-3.5 right-2.5 text-[#00ADD8]"
+                } absolute top-1/2 -translate-y-1/2 animate-spin`}
+              />
+            ) : query ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setQuery("");
+                  setSuggestions([]);
+                  setIsOpen(false);
+                  inputRef.current?.focus();
+                  if (isCompact) {
+                    router.push(buildUrl(""));
+                  }
+                }}
+                className={`${
+                  isCompact
+                    ? "p-1 text-slate-400 hover:text-slate-600 rounded-full hover:bg-slate-100 right-1.5"
+                    : "p-1 text-slate-400 hover:text-slate-600 rounded-full hover:bg-slate-200/60 right-2"
+                } absolute top-1/2 -translate-y-1/2 cursor-pointer transition-colors`}
+                aria-label="Clear search query"
+              >
+                <X className={isCompact ? "w-3 h-3" : "w-3.5 h-3.5"} />
+              </button>
+            ) : null}
+          </div>
+
+          {!isCompact && (
+            <button
+              type="submit"
+              aria-label="Search"
+              className="px-4 bg-[#F26522] hover:bg-[#D94E0F] text-white flex items-center justify-center shrink-0 transition-colors cursor-pointer"
             >
-              <X className={isCompact ? "w-3 h-3" : "w-3.5 h-3.5"} />
+              <Search className="w-4 h-4" aria-hidden="true" />
             </button>
-          ) : null}
+          )}
         </div>
       </form>
 
@@ -364,12 +382,12 @@ export function SearchAutocomplete({
         >
           {visibleRecents.length > 0 && (
             <div className="border-b border-slate-100">
-              <div className="px-3 py-1.5 bg-slate-50 border-b border-slate-100 flex items-center justify-between text-[11px] font-semibold text-slate-500 font-heading">
+              <div className="px-3 py-1.5 bg-slate-50 border-b border-slate-100 flex items-center justify-between text-sm font-semibold text-slate-500 font-heading">
                 <span>Recent searches</span>
                 <button
                   type="button"
                   onClick={clearRecents}
-                  className="text-[11px] font-medium text-slate-400 hover:text-[#007D9C] underline underline-offset-2 cursor-pointer"
+                  className="text-sm font-medium text-slate-400 hover:text-[#007D9C] underline underline-offset-2 cursor-pointer"
                 >
                   Clear all
                 </button>
@@ -411,7 +429,7 @@ export function SearchAutocomplete({
 
           {query.trim().length > 0 && suggestions.length > 0 ? (
             <div>
-              <div className="px-3 py-1.5 bg-slate-50 border-b border-slate-100 flex items-center justify-between text-[11px] font-semibold text-slate-500 font-heading">
+              <div className="px-3 py-1.5 bg-slate-50 border-b border-slate-100 flex items-center justify-between text-sm font-semibold text-slate-500 font-heading">
                 <span>{suggestions.length} found</span>
               </div>
 
@@ -474,7 +492,7 @@ export function SearchAutocomplete({
               <p className="text-xs text-slate-600 font-medium font-body">
                 No instant matches found for &quot;{query}&quot;
               </p>
-              <p className="text-[11px] text-slate-400 mt-1 font-body">
+              <p className="text-sm text-slate-400 mt-1 font-body">
                 Press Enter to search the full catalog
               </p>
             </div>

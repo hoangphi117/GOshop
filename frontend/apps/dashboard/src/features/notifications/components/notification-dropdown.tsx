@@ -107,7 +107,7 @@ export function NotificationDropdown({ onClose }: NotificationDropdownProps) {
             <h3 className='text-sm font-extrabold tracking-tight text-foreground'>
               Notifications
             </h3>
-            <p className='text-[11px] font-medium text-muted-foreground'>
+            <p className='text-sm font-medium text-muted-foreground'>
               {unreadCount > 0
                 ? `${unreadCount} unread update${unreadCount > 1 ? 's' : ''}`
                 : 'All caught up'}
@@ -121,7 +121,7 @@ export function NotificationDropdown({ onClose }: NotificationDropdownProps) {
               type='button'
               onClick={() => markAllAsRead.mutate()}
               disabled={markAllAsRead.isPending}
-              className='flex cursor-pointer items-center gap-1 rounded-xl border border-border/80 bg-background px-2.5 py-1.5 text-[11px] font-semibold text-foreground shadow-2xs transition-colors hover:bg-muted disabled:opacity-50'
+              className='flex cursor-pointer items-center gap-1 rounded-xl border border-border/80 bg-background px-2.5 py-1.5 text-sm font-semibold text-foreground shadow-2xs transition-colors hover:bg-muted disabled:opacity-50'
               title='Mark all as read'
             >
               <CheckCheck className='size-3 text-primary' />
@@ -209,7 +209,7 @@ export function NotificationDropdown({ onClose }: NotificationDropdownProps) {
             <p className='text-xs font-bold text-foreground'>
               {emptyState.title}
             </p>
-            <p className='mx-auto max-w-[240px] text-[11px] leading-relaxed text-muted-foreground'>
+            <p className='mx-auto max-w-[240px] text-sm leading-relaxed text-muted-foreground'>
               {emptyState.subtitle}
             </p>
           </div>

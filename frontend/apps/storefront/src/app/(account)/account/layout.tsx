@@ -37,15 +37,7 @@ export default function AccountLayout({
   const mounted = useMounted();
 
   if (!mounted) {
-    return (
-      <div className="bg-[#F8FAFC] min-h-screen py-6 font-body">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="min-h-[820px] flex items-center justify-center">
-            <div className="w-8 h-8 rounded-md border-2 border-[#007D9C] border-t-transparent animate-spin" />
-          </div>
-        </div>
-      </div>
-    );
+    return <div className="bg-[#F8FAFC] min-h-screen py-6 font-body" />;
   }
 
   if (!user || !accessToken) {
@@ -158,21 +150,6 @@ export default function AccountLayout({
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8">
           {/* Sidebar (3 cols) */}
           <aside className="lg:col-span-3 space-y-6">
-            {/* User Profile Summary Card */}
-            <div className="p-4 rounded-md bg-white border border-[#E2E8F0] shadow-xs flex items-center gap-3.5">
-              <div className="w-12 h-12 rounded-md bg-[#007D9C] text-white flex items-center justify-center text-lg font-bold shrink-0 font-heading">
-                {displayName[0].toUpperCase()}
-              </div>
-              <div className="min-w-0 flex-1">
-                <h2 className="text-sm font-bold text-[#0F172A] truncate font-heading">
-                  {displayName}
-                </h2>
-                <p className="text-[11px] text-slate-500 truncate">
-                  {user?.email}
-                </p>
-              </div>
-            </div>
-
             {/* Navigation Menu */}
             <div className="p-2 rounded-md bg-white border border-[#E2E8F0] shadow-xs space-y-1">
               {navItems.map((item) => {

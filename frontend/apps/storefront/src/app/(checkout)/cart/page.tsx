@@ -21,10 +21,10 @@ import {
   AlertTriangle,
   AlertCircle,
   CheckCircle2,
-  Sparkles,
 } from "lucide-react";
 import { toast } from "sonner";
 import { useMounted } from "@/hooks/use-mounted";
+import { RemoveCartItemModal } from "@/components/cart/remove-cart-item-modal";
 
 export default function CartPage() {
   const {
@@ -48,6 +48,22 @@ export default function CartPage() {
   const [isApplyingCoupon, setIsApplyingCoupon] = useState(false);
   const [couponError, setCouponError] = useState<string | null>(null);
   const [showClearConfirm, setShowClearConfirm] = useState(false);
+  const [pendingRemoveItem, setPendingRemoveItem] = useState<{
+    id: string;
+    name: string;
+  } | null>(null);
+  const [isRemovingItem, setIsRemovingItem] = useState(false);
+
+  const handleConfirmRemoveItem = async () => {
+    if (!pendingRemoveItem || isRemovingItem) return;
+    setIsRemovingItem(true);
+    try {
+      await removeItem(pendingRemoveItem.id);
+      setPendingRemoveItem(null);
+    } finally {
+      setIsRemovingItem(false);
+    }
+  };
 
   if (!mounted) {
     return (
@@ -258,7 +274,7 @@ export default function CartPage() {
 
             {showClearConfirm ? (
               <div className="flex items-center gap-1.5 bg-rose-50 border border-rose-200 p-1 rounded-xl">
-                <span className="text-[11px] font-semibold text-rose-700 px-2">
+                <span className="text-sm font-semibold text-rose-700 px-2">
                   Clear all?
                 </span>
                 <button
@@ -296,7 +312,7 @@ export default function CartPage() {
                   {unavailableItems.length === 1 ? "item is" : "items are"}{" "}
                   currently unavailable or out of stock
                 </p>
-                <p className="text-[11px] text-amber-700">
+                <p className="text-sm text-amber-700">
                   Unavailable items are excluded from checkout. You can remove
                   them or keep them for later.
                 </p>
@@ -424,7 +440,7 @@ export default function CartPage() {
                           <span className="inline-block mt-1 px-1.5 py-0.5 rounded text-[10px] font-medium bg-[#F0F9FB] text-[#007D9C] border border-[#E0F7FC]">
                             Variant: {item.variantTitle}
                           </span>
-                        ) : (item.selectedSize || item.selectedColor) ? (
+                        ) : item.selectedSize || item.selectedColor ? (
                           <p className="text-xs text-slate-500 mt-0.5">
                             {item.selectedSize && `Size: ${item.selectedSize}`}
                             {item.selectedSize && item.selectedColor && " • "}
@@ -442,10 +458,18 @@ export default function CartPage() {
                     <div className="flex items-center justify-between w-full sm:w-auto gap-4 self-end sm:self-center">
                       <div className="flex items-center border border-slate-200 rounded-xl bg-slate-50 overflow-hidden">
                         <button
-                          onClick={() =>
-                            updateQuantity(item.id, item.quantity - 1)
-                          }
-                          disabled={isOutOfStock || item.quantity <= 1}
+                          type="button"
+                          onClick={() => {
+                            if (item.quantity <= 1) {
+                              setPendingRemoveItem({
+                                id: item.id,
+                                name: item.name,
+                              });
+                            } else {
+                              updateQuantity(item.id, item.quantity - 1);
+                            }
+                          }}
+                          disabled={isOutOfStock}
                           className="p-1.5 hover:bg-slate-200 transition-colors text-slate-600 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
                           aria-label="Decrease quantity"
                         >
@@ -475,9 +499,16 @@ export default function CartPage() {
                       </span>
 
                       <button
-                        onClick={() => removeItem(item.id)}
+                        type="button"
+                        onClick={() =>
+                          setPendingRemoveItem({
+                            id: item.id,
+                            name: item.name,
+                          })
+                        }
                         className="p-1.5 text-slate-400 hover:text-rose-500 rounded-lg transition-colors cursor-pointer"
                         title="Remove item"
+                        aria-label={`Remove ${item.name}`}
                       >
                         <Trash2 className="w-4 h-4" />
                       </button>
@@ -512,6 +543,7 @@ export default function CartPage() {
                     <div className="relative flex-1">
                       <input
                         type="text"
+                        aria-label="Promo code"
                         value={couponCode}
                         onChange={(e) => {
                           setCouponCode(e.target.value);
@@ -536,7 +568,7 @@ export default function CartPage() {
                     </button>
                   </div>
                   {couponError && (
-                    <div className="flex items-center gap-1.5 text-[11px] text-rose-600 font-medium px-0.5">
+                    <div className="flex items-center gap-1.5 text-sm text-rose-600 font-medium px-0.5">
                       <AlertCircle className="w-3.5 h-3.5 shrink-0" />
                       <span>{couponError}</span>
                     </div>
@@ -550,7 +582,7 @@ export default function CartPage() {
                         Code: {appliedCoupon.code}
                       </span>
                       {appliedCoupon.name && (
-                        <span className="text-[11px] text-emerald-600 font-normal">
+                        <span className="text-sm text-emerald-600 font-normal">
                           {appliedCoupon.name}
                         </span>
                       )}
@@ -633,6 +665,14 @@ export default function CartPage() {
           </div>
         </div>
       </div>
+
+      <RemoveCartItemModal
+        open={Boolean(pendingRemoveItem)}
+        itemName={pendingRemoveItem?.name || ""}
+        isRemoving={isRemovingItem}
+        onCancel={() => setPendingRemoveItem(null)}
+        onConfirm={handleConfirmRemoveItem}
+      />
     </div>
   );
 }

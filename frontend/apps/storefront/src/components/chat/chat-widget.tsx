@@ -419,7 +419,7 @@ function MessageContent({
 
         {/* Total amount and item count */}
         {total !== null && (
-          <div className="flex items-center justify-between text-[11px] opacity-90 pt-1 border-t border-current/10">
+          <div className="flex items-center justify-between text-sm opacity-90 pt-1 border-t border-current/10">
             <span className="opacity-75">
               {itemCount
                 ? `${itemCount} ${itemCount === 1 ? "item" : "items"}`
@@ -547,14 +547,18 @@ function MediaLightbox({
 
   return (
     <div
-      className="fixed inset-0 z-[100] bg-slate-950/92 backdrop-blur-sm flex flex-col items-center justify-between p-4 sm:p-6 animate-in fade-in duration-150 select-none"
-      onClick={onClose}
+      role="dialog"
+      aria-modal="true"
+      aria-label="Media preview"
+      className="fixed inset-0 z-[100] flex flex-col items-center justify-between p-4 sm:p-6 animate-in fade-in duration-150 select-none"
     >
-      {/* Top action toolbar */}
       <div
-        className="w-full flex items-center justify-between text-white z-20 shrink-0"
-        onClick={(e) => e.stopPropagation()}
-      >
+        aria-hidden="true"
+        onClick={onClose}
+        className="fixed inset-0 bg-slate-950/92 backdrop-blur-sm"
+      />
+      {/* Top action toolbar */}
+      <div className="relative w-full flex items-center justify-between text-white z-20 shrink-0">
         <div className="flex items-center gap-2">
           {items.length > 1 && (
             <span className="px-2.5 py-1 rounded-full bg-white/15 text-xs font-mono font-medium backdrop-blur-xs">
@@ -610,10 +614,7 @@ function MediaLightbox({
         )}
 
         {/* Media Content */}
-        <div
-          className="relative max-w-5xl max-h-full flex items-center justify-center cursor-default z-10"
-          onClick={(e) => e.stopPropagation()}
-        >
+        <div className="relative max-w-5xl max-h-full flex items-center justify-center cursor-default z-10">
           {currentItem.type === "video" ? (
             // eslint-disable-next-line jsx-a11y/media-has-caption
             <video
@@ -652,10 +653,7 @@ function MediaLightbox({
 
       {/* Bottom Thumbnail Navigation Strip (if > 1 item) */}
       {items.length > 1 && (
-        <div
-          className="flex items-center gap-1.5 overflow-x-auto max-w-xl px-2.5 py-1.5 bg-black/45 rounded-xl backdrop-blur-xs z-20 shrink-0"
-          onClick={(e) => e.stopPropagation()}
-        >
+        <div className="relative flex items-center gap-1.5 overflow-x-auto max-w-xl px-2.5 py-1.5 bg-black/45 rounded-xl backdrop-blur-xs z-20 shrink-0">
           {items.map((it, idx) => (
             <button
               key={idx}
@@ -773,6 +771,7 @@ function OrderPickerModal({
             <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 pointer-events-none" />
             <input
               type="text"
+              aria-label="Search orders by code, product, or status"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               placeholder="Search by order code, product or status..."
@@ -805,7 +804,7 @@ function OrderPickerModal({
               <p className="text-xs font-medium text-slate-600">
                 {searchTerm ? "No matching orders found" : "No orders found"}
               </p>
-              <p className="text-[11px] text-slate-400 max-w-[200px]">
+              <p className="text-sm text-slate-400 max-w-[200px]">
                 {searchTerm
                   ? "Try searching with a different order code or keyword."
                   : "You haven't placed any orders yet."}
@@ -867,7 +866,7 @@ function OrderPickerModal({
                     </p>
 
                     {/* Bottom Row: Total Price + Date */}
-                    <div className="flex items-center justify-between text-[11px] text-slate-500 mt-0.5">
+                    <div className="flex items-center justify-between text-sm text-slate-500 mt-0.5">
                       <span className="font-semibold text-slate-800">
                         {fmtCurrency(o.total_amount)}
                       </span>
@@ -966,6 +965,7 @@ function ProductPickerModal({
             <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 pointer-events-none" />
             <input
               type="text"
+              aria-label="Search products by name or category"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               placeholder="Search products by name or category..."
@@ -1000,7 +1000,7 @@ function ProductPickerModal({
                   ? "No matching products found"
                   : "No products available"}
               </p>
-              <p className="text-[11px] text-slate-400 max-w-[200px]">
+              <p className="text-sm text-slate-400 max-w-[200px]">
                 {searchTerm
                   ? "Try searching with a different keyword."
                   : "Products catalog is currently empty."}
@@ -1051,7 +1051,7 @@ function ProductPickerModal({
                       {p.name}
                     </p>
 
-                    <div className="flex items-center justify-between text-[11px] mt-1">
+                    <div className="flex items-center justify-between text-sm mt-1">
                       <span className="font-bold text-slate-900">
                         {fmtCurrency(p.price)}
                       </span>
@@ -1477,7 +1477,7 @@ export function ChatPanel({
                 <div key={msg.uuid} className="flex flex-col">
                   {showDivider && (
                     <div className="flex items-center justify-center my-2">
-                      <span className="rounded-full bg-slate-200/80 border border-slate-300/60 px-2.5 py-0.5 text-[11px] font-medium text-slate-600 shadow-xs">
+                      <span className="rounded-full bg-slate-200/80 border border-slate-300/60 px-2.5 py-0.5 text-sm font-medium text-slate-600 shadow-xs">
                         {formatDividerTime(msg.created_at)}
                       </span>
                     </div>
@@ -1527,8 +1527,10 @@ export function ChatPanel({
                               {/* Action Menu Popup */}
                               {isMenuOpen && (
                                 <>
-                                  <div
-                                    className="fixed inset-0 z-40"
+                                  <button
+                                    type="button"
+                                    aria-label="Close message actions"
+                                    className="fixed inset-0 z-40 cursor-default"
                                     onClick={() => setActiveMenuMsgUuid(null)}
                                   />
                                   <div className="absolute right-0 bottom-full mb-1 z-50 min-w-32 bg-white rounded-lg shadow-lg border border-slate-200 py-1 text-xs text-slate-700 animate-in fade-in zoom-in-95">
@@ -1612,7 +1614,7 @@ export function ChatPanel({
                             {/* Darker attached top sub-bubble for reply */}
                             {replyQuote && (
                               <div
-                                className={`flex items-center gap-1.5 px-3 py-1 text-[11px] border-b select-none ${
+                                className={`flex items-center gap-1.5 px-3 py-1 text-sm border-b select-none ${
                                   isUser
                                     ? "bg-black/35 text-slate-200 border-white/15"
                                     : "bg-slate-100 text-slate-600 border-slate-200"
@@ -1670,8 +1672,10 @@ export function ChatPanel({
                               {/* Action Menu Popup */}
                               {isMenuOpen && (
                                 <>
-                                  <div
-                                    className="fixed inset-0 z-40"
+                                  <button
+                                    type="button"
+                                    aria-label="Close message actions"
+                                    className="fixed inset-0 z-40 cursor-default"
                                     onClick={() => setActiveMenuMsgUuid(null)}
                                   />
                                   <div className="absolute left-0 bottom-full mb-1 z-50 min-w-32 bg-white rounded-lg shadow-lg border border-slate-200 py-1 text-xs text-slate-700 animate-in fade-in zoom-in-95">
@@ -1780,10 +1784,10 @@ export function ChatPanel({
               <div className="flex items-center gap-1.5 min-w-0">
                 <Reply className="w-3.5 h-3.5 text-slate-700 shrink-0" />
                 <div className="min-w-0">
-                  <span className="font-semibold text-[11px] text-slate-800 block">
+                  <span className="font-semibold text-sm text-slate-800 block">
                     Replying to {replyingTo.sender}
                   </span>
-                  <span className="text-slate-500 text-[11px] truncate block max-w-[260px]">
+                  <span className="text-slate-500 text-sm truncate block max-w-[260px]">
                     {replyingTo.content}
                   </span>
                 </div>
@@ -1834,7 +1838,7 @@ export function ChatPanel({
                   </div>
                 );
               })}
-              <div className="text-[11px] text-slate-400 shrink-0 font-medium px-1">
+              <div className="text-sm text-slate-400 shrink-0 font-medium px-1">
                 {pendingFiles.length}{" "}
                 {pendingFiles.length === 1 ? "file" : "files"}
               </div>
@@ -1905,6 +1909,7 @@ export function ChatPanel({
             <input
               ref={inputRef}
               type="text"
+              aria-label="Chat message"
               value={inputValue}
               onChange={handleInputChange}
               onFocus={() => {

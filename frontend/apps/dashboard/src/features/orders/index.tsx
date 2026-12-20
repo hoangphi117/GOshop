@@ -10,11 +10,17 @@ import {
   Download,
 } from 'lucide-react'
 import { toast } from 'sonner'
-import { exportOrdersToCSV } from './export-csv'
-import { DashboardHeader } from '@/components/layout/dashboard-header'
-import { Main } from '@/components/layout/main'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
 import {
   Table,
   TableBody,
@@ -23,17 +29,11 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
-import { Badge } from '@/components/ui/badge'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select'
 import { DataTablePagination } from '@/components/data-table'
-import { Checkbox } from '@/components/ui/checkbox'
+import { DashboardHeader } from '@/components/layout/dashboard-header'
+import { Main } from '@/components/layout/main'
 import { BulkActionBar } from './components/bulk-action-bar'
+import { exportOrdersToCSV } from './export-csv'
 import { useBulkOrderActions } from './hooks/use-bulk-order-actions'
 import { useOrders, downloadOrderInvoice } from './hooks/use-orders'
 import {
@@ -50,10 +50,14 @@ export function Orders() {
   const [searchTerm, setSearchTerm] = useState('')
   const [activeSearch, setActiveSearch] = useState('')
   const [statusFilter, setStatusFilter] = useState<string>('all')
-  const [selectedOrderUuids, setSelectedOrderUuids] = useState<Set<string>>(new Set())
+  const [selectedOrderUuids, setSelectedOrderUuids] = useState<Set<string>>(
+    new Set()
+  )
 
   const parsedStatus =
-    statusFilter !== 'all' ? (Number(statusFilter) as 1 | 2 | 3 | 4 | 5 | 6) : undefined
+    statusFilter !== 'all'
+      ? (Number(statusFilter) as 1 | 2 | 3 | 4 | 5 | 6)
+      : undefined
 
   const { data: ordersData, isLoading } = useOrders({
     page,
@@ -62,13 +66,16 @@ export function Orders() {
     status: parsedStatus,
   })
 
-  const { bulkUpdateStatus, bulkCancelOrders, isProcessing } = useBulkOrderActions()
+  const { bulkUpdateStatus, bulkCancelOrders, isProcessing } =
+    useBulkOrderActions()
 
   const orders = (ordersData?.data as unknown as Order[]) || []
   const pagination = ordersData?.pagination
 
-  const isAllSelected = orders.length > 0 && orders.every((o) => selectedOrderUuids.has(o.uuid))
-  const isSomeSelected = orders.some((o) => selectedOrderUuids.has(o.uuid)) && !isAllSelected
+  const isAllSelected =
+    orders.length > 0 && orders.every((o) => selectedOrderUuids.has(o.uuid))
+  const isSomeSelected =
+    orders.some((o) => selectedOrderUuids.has(o.uuid)) && !isAllSelected
 
   const handleToggleSelectAll = () => {
     if (isAllSelected) {
@@ -158,7 +165,10 @@ export function Orders() {
 
   const [downloadingUuid, setDownloadingUuid] = useState<string | null>(null)
 
-  const handleDownloadRowInvoice = async (uuid: string, orderNumber: string) => {
+  const handleDownloadRowInvoice = async (
+    uuid: string,
+    orderNumber: string
+  ) => {
     setDownloadingUuid(uuid)
     try {
       await downloadOrderInvoice(uuid, orderNumber)
@@ -199,26 +209,26 @@ export function Orders() {
     const isUnpaid = ps === 'unpaid'
 
     return (
-      <div className='flex flex-col gap-1 items-start'>
-        <span className='text-xs text-muted-foreground flex items-center gap-1 font-medium'>
+      <div className='flex flex-col items-start gap-1'>
+        <span className='flex items-center gap-1 text-xs font-medium text-muted-foreground'>
           <CreditCard className='size-3' /> {method || 'COD'}
         </span>
         {isPaid ? (
           <Badge
             variant='outline'
-            className='bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20 text-[10px] px-1.5 py-0'
+            className='border-emerald-500/20 bg-emerald-500/10 px-1.5 py-0 text-[10px] text-emerald-600 dark:text-emerald-400'
           >
             Paid
           </Badge>
         ) : isUnpaid ? (
           <Badge
             variant='outline'
-            className='bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20 text-[10px] px-1.5 py-0'
+            className='border-amber-500/20 bg-amber-500/10 px-1.5 py-0 text-[10px] text-amber-600 dark:text-amber-400'
           >
             Unpaid
           </Badge>
         ) : (
-          <Badge variant='outline' className='text-[10px] px-1.5 py-0'>
+          <Badge variant='outline' className='px-1.5 py-0 text-[10px]'>
             {paymentStatus || 'Pending'}
           </Badge>
         )}
@@ -235,7 +245,8 @@ export function Orders() {
           <div>
             <h2 className='text-2xl font-bold tracking-tight'>Orders</h2>
             <p className='text-muted-foreground'>
-              Track and manage customer purchases, delivery statuses, and payment records.
+              Track and manage customer purchases, delivery statuses, and
+              payment records.
             </p>
           </div>
           <Button
@@ -256,10 +267,10 @@ export function Orders() {
         <div className='flex flex-wrap items-center justify-between gap-3'>
           <form
             onSubmit={handleSearchSubmit}
-            className='flex items-center gap-2 max-w-sm flex-1'
+            className='flex max-w-sm flex-1 items-center gap-2'
           >
             <div className='relative flex-1'>
-              <SearchIcon className='absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground' />
+              <SearchIcon className='absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground' />
               <Input
                 placeholder='Search order #, recipient, or phone...'
                 className='pl-9'
@@ -279,7 +290,7 @@ export function Orders() {
                 value={statusFilter}
                 onValueChange={handleStatusFilterChange}
               >
-                <SelectTrigger className='w-[150px] h-9 text-xs'>
+                <SelectTrigger className='h-9 w-[150px] text-xs'>
                   <SelectValue placeholder='All Statuses' />
                 </SelectTrigger>
                 <SelectContent>
@@ -338,13 +349,19 @@ export function Orders() {
             <TableBody>
               {isLoading ? (
                 <TableRow>
-                  <TableCell colSpan={9} className='h-32 text-center text-muted-foreground'>
+                  <TableCell
+                    colSpan={9}
+                    className='h-32 text-center text-muted-foreground'
+                  >
                     Loading orders...
                   </TableCell>
                 </TableRow>
               ) : orders.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={9} className='h-32 text-center text-muted-foreground'>
+                  <TableCell
+                    colSpan={9}
+                    className='h-32 text-center text-muted-foreground'
+                  >
                     No orders found.
                   </TableCell>
                 </TableRow>
@@ -355,7 +372,7 @@ export function Orders() {
                     <TableRow
                       key={order.uuid}
                       data-state={isSelected ? 'selected' : undefined}
-                      className='cursor-pointer hover:bg-muted/50 transition-colors'
+                      className='cursor-pointer transition-colors hover:bg-muted/50'
                       onClick={() => handleOpenDetails(order)}
                     >
                       <TableCell
@@ -364,15 +381,17 @@ export function Orders() {
                       >
                         <Checkbox
                           checked={isSelected}
-                          onCheckedChange={() => handleToggleSelectRow(order.uuid)}
+                          onCheckedChange={() =>
+                            handleToggleSelectRow(order.uuid)
+                          }
                           aria-label={`Select order #${order.order_number}`}
                         />
                       </TableCell>
-                      <TableCell className='font-mono font-medium text-xs'>
+                      <TableCell className='font-mono text-xs font-medium'>
                         #{order.order_number}
                       </TableCell>
                       <TableCell>
-                        <div className='font-medium text-xs sm:text-sm'>
+                        <div className='text-xs font-medium sm:text-sm'>
                           {order.shipping_name}
                         </div>
                         <div className='text-xs text-muted-foreground'>
@@ -380,26 +399,32 @@ export function Orders() {
                         </div>
                         {order.shipping_address && (
                           <div
-                            className='text-[11px] text-muted-foreground truncate max-w-[200px]'
+                            className='max-w-[200px] truncate text-sm text-muted-foreground'
                             title={order.shipping_address}
                           >
                             {order.shipping_address}
                           </div>
                         )}
                       </TableCell>
-                      <TableCell className='font-semibold text-xs sm:text-sm'>
+                      <TableCell className='text-xs font-semibold sm:text-sm'>
                         {formatCurrency(order.total_amount)}
                       </TableCell>
                       <TableCell className='text-xs text-muted-foreground'>
                         <span className='inline-flex items-center gap-1'>
-                          <ShoppingBag className='size-3.5' /> {order.items?.length || 1} items
+                          <ShoppingBag className='size-3.5' />{' '}
+                          {order.items?.length || 1} items
                         </span>
                       </TableCell>
                       <TableCell>
-                        {renderPaymentBadge(order.payment_method, order.payment_status)}
+                        {renderPaymentBadge(
+                          order.payment_method,
+                          order.payment_status
+                        )}
                       </TableCell>
-                      <TableCell>{renderOrderStatusBadge(order.status)}</TableCell>
-                      <TableCell className='text-muted-foreground text-xs'>
+                      <TableCell>
+                        {renderOrderStatusBadge(order.status)}
+                      </TableCell>
+                      <TableCell className='text-xs text-muted-foreground'>
                         {formatDateTime(order.created_at)}
                       </TableCell>
                       <TableCell className='text-right'>
@@ -410,7 +435,10 @@ export function Orders() {
                             className='size-8'
                             onClick={(e) => {
                               e.stopPropagation()
-                              handleDownloadRowInvoice(order.uuid, order.order_number)
+                              handleDownloadRowInvoice(
+                                order.uuid,
+                                order.order_number
+                              )
                             }}
                             disabled={downloadingUuid === order.uuid}
                             title='Download invoice'

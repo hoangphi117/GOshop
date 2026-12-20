@@ -38,7 +38,7 @@ export function ProductGrid({
   }
 
   return (
-    <div className={`grid ${columnsClassName} gap-5`}>
+    <div className={`grid ${columnsClassName} gap-3`}>
       {products.map((product) => (
         <ProductCard key={product.uuid} product={product} />
       ))}

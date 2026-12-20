@@ -851,7 +851,8 @@ function CheckoutContent() {
         district_id: selectedDistrictId ?? undefined,
         ward_code: selectedWardCode || undefined,
         shipping_provider: "ghn",
-        payment_method: paymentMethod === "COD" ? 1 : paymentMethod === "VNPAY" ? 2 : 3,
+        payment_method:
+          paymentMethod === "COD" ? 1 : paymentMethod === "VNPAY" ? 2 : 3,
         note: note.trim() || undefined,
         coupon_code: appliedCoupon ? appliedCoupon.code : undefined,
         items: selectedItems.map((item) => ({
@@ -899,11 +900,16 @@ function CheckoutContent() {
         }
       } else if (res && !res.ok) {
         const errJson = await res.json().catch(() => null);
-        const rawErrMsg = extractErrorMessage(errJson, "Failed to place order.");
+        const rawErrMsg = extractErrorMessage(
+          errJson,
+          "Failed to place order.",
+        );
         if (res.status === 409) {
           const lower = rawErrMsg.toLowerCase();
           if (lower.includes("sold out")) {
-            toast.error("Sold out — this flash sale item has no remaining slots.");
+            toast.error(
+              "Sold out — this flash sale item has no remaining slots.",
+            );
           } else if (lower.includes("purchase limit")) {
             toast.error("Purchase limit reached for this flash sale item.");
           } else if (lower.includes("not active") || lower.includes("ended")) {
@@ -1197,7 +1203,7 @@ function CheckoutContent() {
                 <AlertCircle className="w-4 h-4 text-amber-600 shrink-0" />
                 <span>Payment pending (15-minute window)</span>
               </div>
-              <p className="text-amber-700 leading-relaxed text-[11px]">
+              <p className="text-amber-700 leading-relaxed text-sm">
                 We could not connect to the Payment gateway automatically. You
                 can retry paying now. Unpaid orders will automatically expire
                 and release reserved stock after 15 minutes.
@@ -1235,7 +1241,7 @@ function CheckoutContent() {
 
             {orderPlaced.items && orderPlaced.items.length > 0 && (
               <div className="pt-2 mt-2 border-t border-[#E2E8F0] space-y-2">
-                <span className="text-[11px] font-bold text-[#64748B] uppercase tracking-wider block">
+                <span className="text-sm font-bold text-[#64748B] uppercase tracking-wider block">
                   Ordered Items ({orderPlaced.items.length})
                 </span>
                 <div className="divide-y divide-[#E2E8F0] max-h-48 overflow-y-auto pr-1">
@@ -1284,7 +1290,9 @@ function CheckoutContent() {
                   </span>
                 </div>
               )}
-              {Boolean(orderPlaced.discountAmount && orderPlaced.discountAmount > 0) && (
+              {Boolean(
+                orderPlaced.discountAmount && orderPlaced.discountAmount > 0,
+              ) && (
                 <div className="flex justify-between text-emerald-600 font-medium">
                   <span>Discount:</span>
                   <span>-{formatCurrency(orderPlaced.discountAmount!)}</span>
@@ -1418,28 +1426,24 @@ function CheckoutContent() {
 
         <form onSubmit={handleSubmitOrder}>
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-start">
-            {/* Left Column: Form Details (7 cols) */}
-            <div className="lg:col-span-7 space-y-6">
+            {/* Left Column: Unified Checkout Steps Card (7 cols) */}
+            <div className="lg:col-span-7 bg-white border border-[#E2E8F0] rounded-md p-5 sm:p-6 shadow-xs space-y-6">
               {/* Step 1: Customer Contact Information */}
-              <div className="bg-white border border-[#E2E8F0] rounded-md p-5 sm:p-6 shadow-xs space-y-4">
+              <section className="space-y-4">
                 <div className="flex items-center justify-between pb-3 border-b border-[#E2E8F0]">
                   <div className="flex items-center gap-2">
-                    <span className="font-heading text-xs font-bold text-[#007D9C] bg-slate-100 px-2 py-0.5 rounded-md border border-slate-200">
+                    <span className="font-heading text-sm font-bold text-[#007D9C]">
                       Step 1
                     </span>
                     <h2 className="font-heading text-sm sm:text-base font-bold text-[#0F172A]">
                       Customer Information
                     </h2>
                   </div>
-                  <span className="text-[11px] text-[#64748B]">
-                    Logged in as{" "}
-                    <strong>{user?.email || user?.fullName}</strong>
-                  </span>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
                   <div className="p-3 bg-[#F8FAFC] border border-[#E2E8F0] rounded-md">
-                    <span className="text-[#64748B] block text-[11px]">
+                    <span className="text-[#64748B] block text-md">
                       Recipient Name
                     </span>
                     <span className="font-bold text-[#0F172A] mt-0.5 block">
@@ -1447,7 +1451,7 @@ function CheckoutContent() {
                     </span>
                   </div>
                   <div className="p-3 bg-[#F8FAFC] border border-[#E2E8F0] rounded-md">
-                    <span className="text-[#64748B] block text-[11px]">
+                    <span className="text-[#64748B] block text-md">
                       Contact Phone
                     </span>
                     <span className="font-bold text-[#0F172A] mt-0.5 block">
@@ -1455,13 +1459,13 @@ function CheckoutContent() {
                     </span>
                   </div>
                 </div>
-              </div>
+              </section>
 
               {/* Step 2: Shipping & Delivery Destination */}
-              <div className="bg-white border border-[#E2E8F0] rounded-md p-5 sm:p-6 shadow-xs space-y-4">
+              <section className="pt-6 border-t border-[#E2E8F0] space-y-4">
                 <div className="flex items-center justify-between pb-3 border-b border-[#E2E8F0]">
                   <div className="flex items-center gap-2">
-                    <span className="font-heading text-xs font-bold text-[#007D9C] bg-slate-100 px-2 py-0.5 rounded-md border border-slate-200">
+                    <span className="font-heading text-sm font-bold text-[#007D9C]">
                       Step 2
                     </span>
                     <h2 className="font-heading text-sm sm:text-base font-bold text-[#0F172A]">
@@ -1493,7 +1497,16 @@ function CheckoutContent() {
                       return (
                         <div
                           key={addr.uuid}
+                          role="radio"
+                          aria-checked={isSelected}
+                          tabIndex={0}
                           onClick={() => applySavedAddress(addr)}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter" || e.key === " ") {
+                              e.preventDefault();
+                              applySavedAddress(addr);
+                            }
+                          }}
                           className={`p-3.5 rounded-md border transition-colors cursor-pointer relative flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
                             isSelected
                               ? "border-2 border-[#007D9C] bg-[#F0F9FB]"
@@ -1584,7 +1597,7 @@ function CheckoutContent() {
                       <h3 className="text-xs font-bold text-[#0F172A]">
                         No Shipping Address Found
                       </h3>
-                      <p className="text-[11px] text-[#64748B] max-w-sm">
+                      <p className="text-sm text-[#64748B] max-w-sm">
                         You don&apos;t have any saved delivery address yet.
                         Please add a shipping address to proceed.
                       </p>
@@ -1602,13 +1615,17 @@ function CheckoutContent() {
 
                 {/* Delivery Note */}
                 <div className="space-y-1 pt-2 border-t border-[#E2E8F0]">
-                  <label className="text-xs font-semibold text-[#0F172A]">
+                  <label
+                    htmlFor="checkout-delivery-note"
+                    className="text-xs font-semibold text-[#0F172A]"
+                  >
                     Delivery Instructions / Special Notes{" "}
                     <span className="text-[#64748B] font-normal">
                       (Optional)
                     </span>
                   </label>
                   <textarea
+                    id="checkout-delivery-note"
                     rows={2}
                     value={note}
                     onChange={(e) => setNote(e.target.value)}
@@ -1616,12 +1633,12 @@ function CheckoutContent() {
                     className="w-full px-3 py-2 rounded-md bg-white border border-[#E2E8F0] text-xs text-[#0F172A] placeholder:text-[#94A3B8] focus:outline-none focus:border-[#007D9C] focus:ring-1 focus:ring-[#007D9C] resize-none"
                   />
                 </div>
-              </div>
+              </section>
 
               {/* Step 3: Shipping Carrier & Delivery Tier */}
-              <div className="bg-white border border-[#E2E8F0] rounded-md p-5 sm:p-6 shadow-xs space-y-3">
+              <section className="pt-6 border-t border-[#E2E8F0] space-y-3">
                 <div className="flex items-center gap-2 pb-3 border-b border-[#E2E8F0]">
-                  <span className="font-heading text-xs font-bold text-[#007D9C] bg-slate-100 px-2 py-0.5 rounded-md border border-slate-200">
+                  <span className="font-heading text-sm font-bold text-[#007D9C]">
                     Step 3
                   </span>
                   <h2 className="font-heading text-sm sm:text-base font-bold text-[#0F172A]">
@@ -1634,17 +1651,13 @@ function CheckoutContent() {
                     <Truck className="w-4 h-4 text-[#007D9C] mt-0.5 shrink-0" />
                     <div>
                       <div className="flex items-center gap-2">
-                        <span className="text-xs font-bold text-[#0F172A]">
+                        <span className="text-sm font-bold text-[#0F172A]">
                           GHN Express Courier
                         </span>
-                        <span className="text-[10px] font-semibold px-2 py-0.2 rounded-md bg-slate-100 text-[#64748B] border border-slate-200">
+                        <span className="text-[12px] font-semibold px-2 py-0.2 rounded-md bg-slate-100 text-[#64748B] border border-slate-200">
                           2–3 Days
                         </span>
                       </div>
-                      <p className="text-[11px] text-[#64748B] mt-0.5">
-                        Standard nationwide ground delivery with live package
-                        tracking.
-                      </p>
                     </div>
                   </div>
 
@@ -1659,18 +1672,18 @@ function CheckoutContent() {
                         {formatCurrency(shippingFee)}
                       </span>
                     ) : (
-                      <span className="text-[11px] text-[#64748B] italic">
+                      <span className="text-sm text-[#64748B] italic">
                         Select destination
                       </span>
                     )}
                   </div>
                 </div>
-              </div>
+              </section>
 
               {/* Step 4: Payment Method Selection */}
-              <div className="bg-white border border-[#E2E8F0] rounded-md p-5 sm:p-6 shadow-xs space-y-3">
+              <section className="pt-6 border-t border-[#E2E8F0] space-y-3">
                 <div className="flex items-center gap-2 pb-3 border-b border-[#E2E8F0]">
-                  <span className="font-heading text-xs font-bold text-[#007D9C] bg-slate-100 px-2 py-0.5 rounded-md border border-slate-200">
+                  <span className="font-heading text-sm font-bold text-[#007D9C]">
                     Step 4
                   </span>
                   <h2 className="font-heading text-sm sm:text-base font-bold text-[#0F172A]">
@@ -1698,14 +1711,14 @@ function CheckoutContent() {
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-2">
                         <Banknote className="w-4 h-4 text-[#007D9C]" />
-                        <span className="text-xs font-bold text-[#0F172A]">
+                        <span className="text-sm font-bold text-[#0F172A]">
                           Cash on Delivery (COD)
                         </span>
-                        <span className="text-[10px] font-semibold px-2 py-0.2 rounded-md bg-slate-100 text-[#64748B] border border-slate-200">
+                        <span className="text-[13px] font-semibold px-2 py-0.2 rounded-md bg-slate-100 text-[#64748B] border border-slate-200">
                           Pay upon Receipt
                         </span>
                       </div>
-                      <p className="text-[11px] text-[#64748B] mt-0.5">
+                      <p className="text-[13px] text-[#64748B] mt-0.5">
                         Pay in cash upon physical delivery by the courier
                         representative.
                       </p>
@@ -1733,14 +1746,14 @@ function CheckoutContent() {
                         <div className="w-4 h-4 rounded-xs bg-[#A50064] text-white font-bold text-[9px] flex items-center justify-center shrink-0">
                           M
                         </div>
-                        <span className="text-xs font-bold text-[#0F172A]">
+                        <span className="text-sm font-bold text-[#0F172A]">
                           MoMo E-Wallet & Bank QR
                         </span>
-                        <span className="text-[10px] font-semibold px-2 py-0.2 rounded-md bg-slate-100 text-[#64748B] border border-slate-200">
+                        <span className="text-[13px] font-semibold px-2 py-0.2 rounded-md bg-slate-100 text-[#64748B] border border-slate-200">
                           Instant Online
                         </span>
                       </div>
-                      <p className="text-[11px] text-[#64748B] mt-0.5">
+                      <p className="text-[13px] text-[#64748B] mt-0.5">
                         Instant QR code payment or seamless in-app confirmation
                         with MoMo.
                       </p>
@@ -1768,21 +1781,21 @@ function CheckoutContent() {
                         <div className="w-4 h-4 rounded-xs bg-[#005BAA] text-white font-bold text-[9px] flex items-center justify-center shrink-0">
                           V
                         </div>
-                        <span className="text-xs font-bold text-[#0F172A]">
+                        <span className="text-sm font-bold text-[#0F172A]">
                           VNPAY QR & Banking Cards
                         </span>
-                        <span className="text-[10px] font-semibold px-2 py-0.2 rounded-md bg-slate-100 text-[#64748B] border border-slate-200">
+                        <span className="text-[13px] font-semibold px-2 py-0.2 rounded-md bg-slate-100 text-[#64748B] border border-slate-200">
                           Instant Online
                         </span>
                       </div>
-                      <p className="text-[11px] text-[#64748B] mt-0.5">
+                      <p className="text-[13px] text-[#64748B] mt-0.5">
                         Pay securely with VNPAY-QR, domestic ATM cards, or
                         international cards.
                       </p>
                     </div>
                   </label>
                 </div>
-              </div>
+              </section>
             </div>
 
             {/* Right Column: Order Items & Summary (5 cols) */}
@@ -1833,7 +1846,7 @@ function CheckoutContent() {
                           <span className="inline-block mt-0.5 px-1.5 py-0.5 rounded text-[10px] font-medium bg-[#F0F9FB] text-[#007D9C] border border-[#E0F7FC]">
                             Variant: {item.variantTitle}
                           </span>
-                        ) : (item.selectedSize || item.selectedColor) ? (
+                        ) : item.selectedSize || item.selectedColor ? (
                           <p className="text-[10px] text-[#64748B] mt-0.5">
                             {item.selectedSize && `Size: ${item.selectedSize}`}
                             {item.selectedSize && item.selectedColor && " • "}
@@ -1841,7 +1854,7 @@ function CheckoutContent() {
                               `Color: ${item.selectedColor}`}
                           </p>
                         ) : null}
-                        <p className="text-[11px] text-[#64748B]">
+                        <p className="text-sm text-[#64748B]">
                           Qty: {item.quantity} ×{" "}
                           <span
                             className={
@@ -1881,8 +1894,7 @@ function CheckoutContent() {
                 {/* Promo / Coupon Code Section */}
                 <div className="pt-3 border-t border-[#E2E8F0] space-y-2">
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold text-[#0F172A] flex items-center gap-1.5">
-                      <Tag className="w-3.5 h-3.5 text-[#007D9C]" />
+                    <span className="text-sm font-bold text-[#0F172A] flex items-center gap-1.5">
                       Promo & Voucher Code
                     </span>
                     {appliedCoupon && (
@@ -1892,7 +1904,7 @@ function CheckoutContent() {
                     )}
                   </div>
                   {hasFlashItems && (
-                    <div className="flex items-start gap-1.5 text-[11px] text-[#9A3412] bg-[#FFF7ED] border border-[#F26522]/25 rounded-md px-2.5 py-2">
+                    <div className="flex items-start gap-1.5 text-sm text-[#9A3412] bg-[#FFF7ED] border border-[#F26522]/25 rounded-md px-2.5 py-2">
                       <Zap className="w-3.5 h-3.5 text-[#F26522] shrink-0 mt-0.5" />
                       <span>
                         {isFlashOnlyCart
@@ -1939,6 +1951,7 @@ function CheckoutContent() {
                         <div className="relative flex-1">
                           <input
                             type="text"
+                            aria-label="Promo code"
                             value={couponInput}
                             onChange={(e) => {
                               setCouponInput(e.target.value.toUpperCase());
@@ -1982,7 +1995,7 @@ function CheckoutContent() {
                         </button>
                       </div>
                       {couponError && (
-                        <div className="flex items-center gap-1.5 text-[11px] text-rose-600 font-medium px-0.5">
+                        <div className="flex items-center gap-1.5 text-sm text-rose-600 font-medium px-0.5">
                           <AlertCircle className="w-3.5 h-3.5 shrink-0" />
                           <span>{couponError}</span>
                         </div>
@@ -1992,7 +2005,7 @@ function CheckoutContent() {
                 </div>
 
                 {/* Summary Calculations */}
-                <div className="space-y-2 pt-3 border-t border-[#E2E8F0] text-xs text-[#64748B]">
+                <div className="space-y-2 pt-3 border-t border-[#E2E8F0] text-sm text-[#64748B]">
                   <div className="flex justify-between">
                     <span>Subtotal</span>
                     <span className="font-semibold text-[#0F172A]">
@@ -2011,21 +2024,21 @@ function CheckoutContent() {
                     <div className="flex flex-col">
                       <span>Shipping Fee (GHN)</span>
                       {shippingError && (
-                        <span className="text-[10px] text-amber-700">
+                        <span className="text-[14px] text-amber-700">
                           {shippingError}
                         </span>
                       )}
                     </div>
                     <span className="font-semibold text-[#0F172A]">
                       {isCalculatingShipping ? (
-                        <span className="inline-flex items-center gap-1 text-[#007D9C] text-[11px]">
+                        <span className="inline-flex items-center gap-1 text-[#007D9C] text-sm">
                           <Loader2 className="w-3 h-3 animate-spin" />
                           Calculating...
                         </span>
                       ) : shippingFee !== null ? (
                         formatCurrency(shippingFee)
                       ) : (
-                        <span className="text-[#94A3B8] font-normal italic text-[11px]">
+                        <span className="text-[#94A3B8] font-normal italic text-sm">
                           Select address
                         </span>
                       )}
@@ -2033,10 +2046,10 @@ function CheckoutContent() {
                   </div>
 
                   <div className="flex justify-between items-baseline pt-3 border-t border-[#E2E8F0]">
-                    <span className="font-heading text-sm font-bold text-[#0F172A]">
+                    <span className="font-heading text-sm font-semibold text-[#0F172A]">
                       Total Amount
                     </span>
-                    <span className="font-heading text-xl font-bold text-[#0F172A]">
+                    <span className="font-heading text-xl font-semibold text-[#0F172A]">
                       {formatCurrency(grandTotal)}
                     </span>
                   </div>
@@ -2065,7 +2078,7 @@ function CheckoutContent() {
                 </button>
 
                 {/* Trust and Assurance Box */}
-                <div className="p-3 bg-[#F8FAFC] border border-[#E2E8F0] rounded-md space-y-1.5 text-[11px] text-[#64748B]">
+                <div className="p-3 bg-[#F8FAFC] border border-[#E2E8F0] rounded-md space-y-1.5 text-sm text-[#64748B]">
                   <div className="flex items-center gap-2">
                     <CheckCircle2 className="w-3.5 h-3.5 text-[#007D9C] shrink-0" />
                     <span>100% Genuine Certified Hardware & GoLang Gear</span>
@@ -2083,10 +2096,7 @@ function CheckoutContent() {
         {/* Modal Popup: Add / Edit Address */}
         {isAddressModalOpen && (
           <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-fade-in">
-            <div
-              className="bg-white rounded-md shadow-xl border border-[#E2E8F0] max-w-lg w-full max-h-[90vh] flex flex-col overflow-hidden"
-              onClick={(e) => e.stopPropagation()}
-            >
+            <div className="bg-white rounded-md shadow-xl border border-[#E2E8F0] max-w-lg w-full max-h-[90vh] flex flex-col overflow-hidden">
               {/* Modal Header */}
               <div className="px-5 py-4 border-b border-[#E2E8F0] flex items-center justify-between bg-[#F8FAFC] shrink-0">
                 <div>
@@ -2121,10 +2131,14 @@ function CheckoutContent() {
                   </h4>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div className="space-y-1">
-                      <label className="text-xs font-semibold text-[#0F172A]">
+                      <label
+                        htmlFor="checkout-modal-full-name"
+                        className="text-xs font-semibold text-[#0F172A]"
+                      >
                         Full Name <span className="text-rose-500">*</span>
                       </label>
                       <input
+                        id="checkout-modal-full-name"
                         type="text"
                         required
                         value={modalName}
@@ -2134,10 +2148,14 @@ function CheckoutContent() {
                       />
                     </div>
                     <div className="space-y-1">
-                      <label className="text-xs font-semibold text-[#0F172A]">
+                      <label
+                        htmlFor="checkout-modal-phone"
+                        className="text-xs font-semibold text-[#0F172A]"
+                      >
                         Phone Number <span className="text-rose-500">*</span>
                       </label>
                       <input
+                        id="checkout-modal-phone"
                         type="tel"
                         required
                         value={modalPhone}
@@ -2263,10 +2281,14 @@ function CheckoutContent() {
 
                   {/* Street Address */}
                   <div className="space-y-1">
-                    <label className="text-xs font-semibold text-[#0F172A]">
+                    <label
+                      htmlFor="checkout-modal-street-address"
+                      className="text-xs font-semibold text-[#0F172A]"
+                    >
                       Street Address <span className="text-rose-500">*</span>
                     </label>
                     <input
+                      id="checkout-modal-street-address"
                       type="text"
                       required
                       value={modalAddress}

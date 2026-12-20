@@ -90,7 +90,8 @@ export function AvatarUploader({ value, onUploaded }: AvatarUploaderProps) {
       onUploaded("");
       toast.success("Avatar removed.");
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : "Could not remove avatar";
+      const msg =
+        err instanceof Error ? err.message : "Could not remove avatar";
       toast.error(msg);
     } finally {
       setBusy(false);
@@ -104,6 +105,7 @@ export function AvatarUploader({ value, onUploaded }: AvatarUploaderProps) {
           <img
             src={getImageUrl(shown)}
             alt="Your avatar"
+            referrerPolicy="no-referrer"
             className="w-full h-full object-cover"
           />
         ) : (
@@ -153,9 +155,7 @@ export function AvatarUploader({ value, onUploaded }: AvatarUploaderProps) {
             </button>
           )}
         </div>
-        <p className="text-[11px] text-slate-400">
-          JPEG, PNG, or WebP up to 5MB.
-        </p>
+        <p className="text-sm text-slate-400">JPEG, PNG, or WebP up to 5MB.</p>
       </div>
     </div>
   );

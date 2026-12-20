@@ -68,16 +68,17 @@ export function HomePopup({ banners = [] }: HomePopupProps) {
 
   return (
     <div
-      className="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 animate-fade-up"
+      className="fixed inset-0 z-[60] flex items-center justify-center p-4 animate-fade-up"
       role="dialog"
       aria-modal="true"
-      aria-labelledby="home-popup-title"
-      onClick={close}
+      aria-label={banner.title || "Promotional offer"}
     >
       <div
-        className="relative w-full max-w-md bg-white rounded-md overflow-hidden shadow-2xl"
-        onClick={(e) => e.stopPropagation()}
-      >
+        aria-hidden="true"
+        onClick={close}
+        className="fixed inset-0 bg-black/60 backdrop-blur-sm"
+      />
+      <div className="relative z-10 w-full max-w-md bg-white rounded-md overflow-hidden shadow-2xl">
         <button
           type="button"
           onClick={close}

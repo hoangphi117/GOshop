@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { useState } from "react";
 import Link from "next/link";
 import { useCartStore } from "@/stores/cart-store";
 import { useAuthStore } from "@/stores/auth-store";
@@ -16,11 +16,11 @@ import {
   Lock,
   RefreshCw,
   Truck,
-  Sparkles,
 } from "lucide-react";
 import { useMounted } from "@/hooks/use-mounted";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { RemoveCartItemModal } from "@/components/cart/remove-cart-item-modal";
 
 const FREE_SHIPPING_THRESHOLD = 500000; // 500,000 VND
 
@@ -39,6 +39,22 @@ export function CartDrawer() {
   const { user, accessToken } = useAuthStore();
 
   const mounted = useMounted();
+  const [pendingRemoveItem, setPendingRemoveItem] = useState<{
+    id: string;
+    name: string;
+  } | null>(null);
+  const [isRemoving, setIsRemoving] = useState(false);
+
+  const handleConfirmRemove = async () => {
+    if (!pendingRemoveItem || isRemoving) return;
+    setIsRemoving(true);
+    try {
+      await removeItem(pendingRemoveItem.id);
+      setPendingRemoveItem(null);
+    } finally {
+      setIsRemoving(false);
+    }
+  };
 
   if (!mounted) return null;
 
@@ -84,14 +100,14 @@ export function CartDrawer() {
         {/* Drawer Header */}
         <div className="p-5 border-b border-slate-100 flex items-center justify-between bg-slate-50/70">
           <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-[#E6F7FB] text-[#007D9C] flex items-center justify-center">
+            <div className="w-9 h-9  text-[#007D9C] flex items-center justify-center">
               <ShoppingCart className="w-5 h-5" />
             </div>
             <div>
               <h2 className="text-base font-bold text-slate-900 font-heading">
                 Shopping Cart
               </h2>
-              <p className="text-[11px] text-slate-500 font-body">
+              <p className="text-[14  px] text-slate-500 font-body">
                 {isAuthenticated
                   ? `${items.length} ${items.length === 1 ? "item" : "items"}`
                   : "Guest Session"}
@@ -181,7 +197,7 @@ export function CartDrawer() {
                 variant="cyan"
                 size="lg"
                 onClick={closeDrawer}
-                className="mt-2"
+                className="mt-2 text-white hover:text-white/80"
               >
                 Explore Products Now
               </Button>
@@ -242,12 +258,17 @@ export function CartDrawer() {
                     <div className="flex-1 flex flex-col justify-between min-w-0">
                       <div>
                         <div className="flex justify-between items-start gap-2">
-                          <h4 className="text-sm font-bold text-slate-900 truncate font-heading">
+                          <h4 className="text-sm font-semibold text-slate-900 truncate font-heading">
                             {item.name}
                           </h4>
                           <button
                             type="button"
-                            onClick={() => removeItem(item.id)}
+                            onClick={() =>
+                              setPendingRemoveItem({
+                                id: item.id,
+                                name: item.name,
+                              })
+                            }
                             className="text-slate-400 hover:text-red-500 p-1 transition-colors cursor-pointer"
                             title="Remove item"
                             aria-label={`Remove ${item.name}`}
@@ -261,7 +282,7 @@ export function CartDrawer() {
                             <span className="inline-block px-1.5 py-0.5 rounded text-[10px] font-medium bg-[#F0F9FB] text-[#007D9C] border border-[#E0F7FC]">
                               Variant: {item.variantTitle}
                             </span>
-                          ) : (item.selectedSize || item.selectedColor) ? (
+                          ) : item.selectedSize || item.selectedColor ? (
                             <p className="text-xs text-slate-500 font-body">
                               {item.selectedSize &&
                                 `Size: ${item.selectedSize}`}
@@ -281,7 +302,7 @@ export function CartDrawer() {
                       </div>
 
                       <div className="flex items-center justify-between mt-2.5">
-                        <span className="text-sm font-extrabold text-[#007D9C] font-heading">
+                        <span className="text-sm font-semibold text-[#007D9C] font-heading">
                           {formatCurrency(item.price)}
                         </span>
 
@@ -289,10 +310,17 @@ export function CartDrawer() {
                         <div className="flex items-center border border-slate-200 rounded-lg bg-slate-50 overflow-hidden shadow-2xs">
                           <button
                             type="button"
-                            onClick={() =>
-                              updateQuantity(item.id, item.quantity - 1)
-                            }
-                            disabled={isOutOfStock || item.quantity <= 1}
+                            onClick={() => {
+                              if (item.quantity <= 1) {
+                                setPendingRemoveItem({
+                                  id: item.id,
+                                  name: item.name,
+                                });
+                              } else {
+                                updateQuantity(item.id, item.quantity - 1);
+                              }
+                            }}
+                            disabled={isOutOfStock}
                             className="p-1.5 hover:bg-slate-200 transition-colors text-slate-600 cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed"
                             aria-label="Decrease quantity"
                           >
@@ -338,7 +366,7 @@ export function CartDrawer() {
                 {formatCurrency(subtotal)}
               </span>
             </div>
-            <p className="text-[11px] text-slate-500 font-body">
+            <p className="text-[14px] text-slate-500 font-body">
               Discounts, shipping fees, and taxes are finalized at checkout.
             </p>
 
@@ -372,6 +400,14 @@ export function CartDrawer() {
           </div>
         )}
       </aside>
+
+      <RemoveCartItemModal
+        open={Boolean(pendingRemoveItem)}
+        itemName={pendingRemoveItem?.name || ""}
+        isRemoving={isRemoving}
+        onCancel={() => setPendingRemoveItem(null)}
+        onConfirm={handleConfirmRemove}
+      />
     </>
   );
 }

@@ -171,9 +171,10 @@ export function BannerDialog({ open, onOpenChange, banner }: BannerDialogProps) 
                       <SelectContent>
                         <SelectItem value='home_main'>Home - Main Hero</SelectItem>
                         <SelectItem value='home_sub'>Home - Sub Banner</SelectItem>
+                        <SelectItem value='home_middle'>Home - Middle Strip</SelectItem>
                         <SelectItem value='home_popup'>Home - Pop-up</SelectItem>
                         <SelectItem value='sidebar'>Sidebar</SelectItem>
-                        {/* home_middle, category_top, common: the storefront has
+                        {/* category_top, common: the storefront has
                             no slot for these yet — re-add when they render. */}
                       </SelectContent>
                     </Select>

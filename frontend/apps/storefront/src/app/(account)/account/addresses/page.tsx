@@ -2,11 +2,13 @@
 
 import React, { useState, useEffect, useCallback } from "react";
 import { useAuthStore } from "@/stores/auth-store";
+import { GoLoader } from "@/components/ui/go-loader";
 import { authFetch, API_BASE_URL, API_KEY } from "@/lib/api";
 import { extractErrorMessage } from "@/lib/utils";
 import {
   MapPin,
   Plus,
+  Pencil,
   Trash2,
   CheckCircle2,
   Home,
@@ -57,6 +59,7 @@ export default function AddressesPage() {
   const [addresses, setAddresses] = useState<UserAddress[]>([]);
   const [loading, setLoading] = useState(true);
   const [showAddForm, setShowAddForm] = useState(false);
+  const [editingUuid, setEditingUuid] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [deletingUuid, setDeletingUuid] = useState<string | null>(null);
 
@@ -125,7 +128,12 @@ export default function AddressesPage() {
       .finally(() => setIsLoadingProvinces(false));
   }, []);
 
-  const loadDistricts = async (pId: number) => {
+  const loadDistricts = async (
+    pId: number,
+    targetDistrictId?: number,
+    targetWardCode?: string,
+    targetWardName?: string,
+  ) => {
     setIsLoadingDistricts(true);
     setDistricts([]);
     setWards([]);
@@ -144,10 +152,22 @@ export default function AddressesPage() {
       if (res.ok) {
         const json = await res.json();
         if (json?.data && Array.isArray(json.data)) {
-          const sorted = [...json.data].sort((a: District, b: District) =>
-            a.district_name.localeCompare(b.district_name),
+          const sorted: District[] = [...json.data].sort(
+            (a: District, b: District) =>
+              a.district_name.localeCompare(b.district_name),
           );
           setDistricts(sorted);
+
+          if (targetDistrictId) {
+            const matched = sorted.find(
+              (d) => d.district_id === targetDistrictId,
+            );
+            if (matched) {
+              setDistrictId(matched.district_id);
+              setDistrictName(matched.district_name);
+              loadWards(matched.district_id, targetWardCode, targetWardName);
+            }
+          }
         }
       }
     } catch {
@@ -157,7 +177,11 @@ export default function AddressesPage() {
     }
   };
 
-  const loadWards = async (dId: number) => {
+  const loadWards = async (
+    dId: number,
+    targetWardCode?: string,
+    targetWardName?: string,
+  ) => {
     setIsLoadingWards(true);
     setWards([]);
     setWardCode("");
@@ -173,10 +197,20 @@ export default function AddressesPage() {
       if (res.ok) {
         const json = await res.json();
         if (json?.data && Array.isArray(json.data)) {
-          const sorted = [...json.data].sort((a: Ward, b: Ward) =>
+          const sorted: Ward[] = [...json.data].sort((a: Ward, b: Ward) =>
             a.ward_name.localeCompare(b.ward_name),
           );
           setWards(sorted);
+
+          if (targetWardCode) {
+            const matched = sorted.find(
+              (w) => String(w.ward_code) === String(targetWardCode),
+            );
+            if (matched) {
+              setWardCode(matched.ward_code);
+              setWardName(targetWardName || matched.ward_name);
+            }
+          }
         }
       }
     } catch {
@@ -184,6 +218,56 @@ export default function AddressesPage() {
     } finally {
       setIsLoadingWards(false);
     }
+  };
+
+  const resetForm = () => {
+    setEditingUuid(null);
+    setName(user?.fullName || "");
+    setPhone("");
+    setAddress("");
+    setLabel("Home");
+    setProvinceId(null);
+    setProvinceName("");
+    setDistrictId(null);
+    setDistrictName("");
+    setWardCode("");
+    setWardName("");
+    setDistricts([]);
+    setWards([]);
+    setIsDefault(false);
+  };
+
+  const openCreateForm = () => {
+    resetForm();
+    setShowAddForm(true);
+  };
+
+  const openEditForm = (addr: UserAddress) => {
+    setEditingUuid(addr.uuid);
+    setName(addr.name || "");
+    setPhone(addr.phone || "");
+    setAddress(addr.address || "");
+    setLabel(addr.label || "Home");
+    setIsDefault(Boolean(addr.is_default));
+    setProvinceId(addr.province_id || null);
+    setProvinceName(addr.province_name || "");
+    setDistrictId(null);
+    setDistrictName("");
+    setWardCode("");
+    setWardName("");
+    setDistricts([]);
+    setWards([]);
+    setShowAddForm(true);
+
+    if (addr.province_id) {
+      loadDistricts(
+        addr.province_id,
+        addr.district_id,
+        addr.ward_code,
+        addr.ward_name,
+      );
+    }
+    window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
   const handleProvinceChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
@@ -233,7 +317,7 @@ export default function AddressesPage() {
     setWardName(found?.ward_name || "");
   };
 
-  const handleCreateAddress = async (e: React.FormEvent) => {
+  const handleSubmitAddress = async (e: React.FormEvent) => {
     e.preventDefault();
 
     const trimmedName = name.trim();
@@ -298,8 +382,13 @@ export default function AddressesPage() {
     };
 
     try {
-      const res = await authFetch("/api/v1/addresses", {
-        method: "POST",
+      const url = editingUuid
+        ? `/api/v1/addresses/${editingUuid}`
+        : "/api/v1/addresses";
+      const method = editingUuid ? "PUT" : "POST";
+
+      const res = await authFetch(url, {
+        method,
         headers: {
           "Content-Type": "application/json",
         },
@@ -309,26 +398,22 @@ export default function AddressesPage() {
       if (!res.ok) {
         const errJson = await res.json().catch(() => null);
         throw new Error(
-          extractErrorMessage(errJson, "Failed to create address."),
+          extractErrorMessage(
+            errJson,
+            editingUuid
+              ? "Failed to update address."
+              : "Failed to create address.",
+          ),
         );
       }
 
-      toast.success("Address saved successfully!");
+      toast.success(
+        editingUuid
+          ? "Address updated successfully!"
+          : "Address saved successfully!",
+      );
       setShowAddForm(false);
-
-      setName(user?.fullName || "");
-      setPhone("");
-      setAddress("");
-      setLabel("Home");
-      setProvinceId(null);
-      setProvinceName("");
-      setDistrictId(null);
-      setDistrictName("");
-      setWardCode("");
-      setWardName("");
-      setDistricts([]);
-      setWards([]);
-      setIsDefault(false);
+      resetForm();
 
       fetchAddresses();
     } catch (err: unknown) {
@@ -395,7 +480,7 @@ export default function AddressesPage() {
         className="p-8 rounded-md bg-white border border-[#E2E8F0] shadow-sm flex items-center justify-center min-h-[300px]"
         style={{ fontFamily: 'var(--font-body, "Nunito Sans", sans-serif)' }}
       >
-        <Loader2 className="w-8 h-8 text-[#007D9C] animate-spin" />
+        <GoLoader width={160} label="Loading addresses" />
       </div>
     );
   }
@@ -422,7 +507,14 @@ export default function AddressesPage() {
 
         <button
           type="button"
-          onClick={() => setShowAddForm(!showAddForm)}
+          onClick={() => {
+            if (showAddForm) {
+              setShowAddForm(false);
+              resetForm();
+            } else {
+              openCreateForm();
+            }
+          }}
           className="inline-flex items-center justify-center gap-2 bg-[#007D9C] text-white px-4 py-2.5 rounded-md text-sm font-semibold hover:bg-[#00657E] transition-colors cursor-pointer"
         >
           {showAddForm ? (
@@ -445,7 +537,9 @@ export default function AddressesPage() {
                   fontFamily: 'var(--font-heading, "Rubik", sans-serif)',
                 }}
               >
-                Add New Delivery Address
+                {editingUuid
+                  ? "Edit Delivery Address"
+                  : "Add New Delivery Address"}
               </h2>
               <p className="text-xs text-text-secondary mt-1">
                 All fields marked with an asterisk (
@@ -455,21 +549,28 @@ export default function AddressesPage() {
             </div>
             <button
               type="button"
-              onClick={() => setShowAddForm(false)}
+              onClick={() => {
+                setShowAddForm(false);
+                resetForm();
+              }}
               className="w-8 h-8 rounded-full bg-[#E2E8F0]/50 text-text-secondary hover:text-text-primary hover:bg-[#E2E8F0] flex items-center justify-center transition-colors cursor-pointer"
             >
               <X className="w-4 h-4" />
             </button>
           </div>
 
-          <form onSubmit={handleCreateAddress} className="space-y-5">
+          <form onSubmit={handleSubmitAddress} className="space-y-5">
             {/* Full Name & Phone Row */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="space-y-1.5">
-                <label className="block text-xs font-semibold text-text-primary">
+                <label
+                  htmlFor="address-recipient-name"
+                  className="block text-xs font-semibold text-text-primary"
+                >
                   Full Recipient Name <span className="text-rose-500">*</span>
                 </label>
                 <input
+                  id="address-recipient-name"
                   type="text"
                   required
                   value={name}
@@ -479,11 +580,15 @@ export default function AddressesPage() {
                 />
               </div>
               <div className="space-y-1.5">
-                <label className="block text-xs font-semibold text-text-primary">
+                <label
+                  htmlFor="address-phone-number"
+                  className="block text-xs font-semibold text-text-primary"
+                >
                   Phone Number <span className="text-rose-500">*</span>
                 </label>
                 <div className="relative">
                   <input
+                    id="address-phone-number"
                     type="tel"
                     required
                     value={phone}
@@ -599,11 +704,15 @@ export default function AddressesPage() {
 
             {/* Detailed Street Address */}
             <div className="space-y-1.5">
-              <label className="block text-xs font-semibold text-text-primary">
+              <label
+                htmlFor="address-street-detail"
+                className="block text-xs font-semibold text-text-primary"
+              >
                 Street Name & Building / Unit Number{" "}
                 <span className="text-rose-500">*</span>
               </label>
               <input
+                id="address-street-detail"
                 type="text"
                 required
                 value={address}
@@ -632,7 +741,10 @@ export default function AddressesPage() {
             <div className="pt-4 flex items-center justify-end gap-3 border-t border-[#E2E8F0]">
               <button
                 type="button"
-                onClick={() => setShowAddForm(false)}
+                onClick={() => {
+                  setShowAddForm(false);
+                  resetForm();
+                }}
                 disabled={submitting}
                 className="bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold px-5 py-2.5 rounded-md transition-colors cursor-pointer"
               >
@@ -650,8 +762,14 @@ export default function AddressesPage() {
                   </>
                 ) : (
                   <>
-                    <Plus className="w-4 h-4" />
-                    <span>Save Address</span>
+                    {editingUuid ? (
+                      <Pencil className="w-4 h-4" />
+                    ) : (
+                      <Plus className="w-4 h-4" />
+                    )}
+                    <span>
+                      {editingUuid ? "Update Address" : "Save Address"}
+                    </span>
                   </>
                 )}
               </button>
@@ -721,13 +839,13 @@ export default function AddressesPage() {
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-1.5 flex-wrap justify-end">
+                    <div className="flex items-center gap-2 flex-wrap justify-end">
                       {addr.is_default && (
-                        <span className="bg-[#007D9C] text-white text-[10px] font-bold px-2 py-0.5 rounded-md">
+                        <span className="text-[#007D9C] text-sm font-bold">
                           DEFAULT
                         </span>
                       )}
-                      <span className="bg-slate-100 text-slate-700 text-[10px] font-semibold px-2 py-0.5 rounded-md">
+                      <span className="text-slate-600 text-sm font-semibold">
                         {addr.label || "Home"}
                       </span>
                     </div>
@@ -752,11 +870,19 @@ export default function AddressesPage() {
                   ) : (
                     <span className="inline-flex items-center gap-1.5 text-[#007D9C] font-semibold">
                       <CheckCircle2 className="w-4 h-4 text-[#007D9C]" />
-                      <span>Default Destination</span>
+                      <span>Default</span>
                     </span>
                   )}
 
                   <div className="flex items-center gap-3">
+                    <button
+                      type="button"
+                      onClick={() => openEditForm(addr)}
+                      className="text-[#007D9C] hover:underline font-semibold inline-flex items-center gap-1 cursor-pointer"
+                    >
+                      <Pencil className="w-3.5 h-3.5" />
+                      <span>Edit</span>
+                    </button>
                     <button
                       type="button"
                       onClick={() => handleDelete(addr.uuid)}

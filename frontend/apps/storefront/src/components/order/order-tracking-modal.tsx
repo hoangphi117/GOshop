@@ -243,7 +243,7 @@ export function OrderTrackingModal({
               No tracking events recorded yet
             </p>
 
-            <p className="text-[11px] text-[#64748B]">
+            <p className="text-sm text-[#64748B]">
               Tracking updates will appear here once the shipping partner
               processes your package.
             </p>
@@ -282,7 +282,7 @@ export function OrderTrackingModal({
                           {getSourceBadge(evt.source)}
                         </div>
 
-                        <span className="text-[11px] font-semibold text-[#64748B]">
+                        <span className="text-sm font-semibold text-[#64748B]">
                           {new Date(evt.created_at).toLocaleString("en-US", {
                             dateStyle: "medium",
                             timeStyle: "short",

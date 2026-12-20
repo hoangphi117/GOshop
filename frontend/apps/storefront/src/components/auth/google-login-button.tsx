@@ -3,8 +3,30 @@
 import React, { useEffect, useRef, useState, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import { useAuthStore } from "@/stores/auth-store";
-import { API_BASE_URL, API_KEY } from "@/lib/api";
+import { API_BASE_URL, API_KEY, fetchStorefrontProfile } from "@/lib/api";
 import { clearDeviceIntent } from "@/lib/device-intent";
+
+function decodeGoogleIdTokenClaims(
+  idToken: string,
+): { email?: string; name?: string; picture?: string } {
+  try {
+    const part = idToken.split(".")[1];
+    if (!part) return {};
+    const base64 = part.replace(/-/g, "+").replace(/_/g, "/");
+    const padded = base64.padEnd(base64.length + ((4 - (base64.length % 4)) % 4), "=");
+    const binary = atob(padded);
+    const bytes = Uint8Array.from(binary, (c) => c.charCodeAt(0));
+    const decoded = new TextDecoder().decode(bytes);
+    const parsed = JSON.parse(decoded) as Record<string, unknown>;
+    return {
+      email: typeof parsed.email === "string" ? parsed.email : undefined,
+      name: typeof parsed.name === "string" ? parsed.name : undefined,
+      picture: typeof parsed.picture === "string" ? parsed.picture : undefined,
+    };
+  } catch {
+    return {};
+  }
+}
 
 interface GoogleLoginButtonProps {
   text?: "signin_with" | "signup_with" | "continue_with";
@@ -113,31 +135,20 @@ export function GoogleLoginButton({
         // Signing in makes this device's history the account's again.
         clearDeviceIntent();
 
-        // Fetch user profile
-        try {
-          const profileRes = await fetch(`${API_BASE_URL}/api/v1/users/me`, {
-            headers: {
-              Authorization: `Bearer ${accessToken}`,
-              "X-API-KEY": API_KEY,
-            },
-          });
-          if (profileRes.ok) {
-            const profileData = await profileRes.json();
-            const p = profileData.data;
-            setUser({
-              uuid: p.uuid || p.user_uuid,
-              email: p.email || p.user_email,
-              fullName: p.full_name || p.user_fullname,
-              avatarUrl: p.avatar_url || "",
-              role: p.roles || (p.user_level === 1 ? ["admin"] : ["member"]),
-            });
-          }
-        } catch (profileErr) {
-          console.warn(
-            "Failed to fetch user profile after Google login:",
-            profileErr,
-          );
-        }
+        // Fetch user profile (fall back to Google ID token claims so navbar always shows name & avatar)
+        const googleClaims = decodeGoogleIdTokenClaims(idToken);
+        const profile = await fetchStorefrontProfile(accessToken);
+        setUser({
+          uuid: profile?.uuid,
+          email: profile?.email || googleClaims.email || "",
+          fullName:
+            profile?.full_name ||
+            profile?.fullName ||
+            googleClaims.name ||
+            "",
+          avatarUrl: profile?.avatar_url || googleClaims.picture || "",
+          role: ["member"],
+        });
 
         if (onSuccessRef.current) {
           onSuccessRef.current();

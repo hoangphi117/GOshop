@@ -13,7 +13,7 @@ import { ProductGrid } from '@/components/product/product-grid'
 import { ProductViewTracker } from '@/components/product/product-view-tracker'
 import { SimilarProducts } from '@/components/product/similar-products'
 import { RecentlyViewedShelf } from '@/components/product/recently-viewed-shelf'
-import { ChevronRight, ArrowLeft } from 'lucide-react'
+import { ChevronRight } from 'lucide-react'
 import type { Metadata } from 'next'
 
 interface ProductPageProps {
@@ -75,21 +75,21 @@ export default async function ProductDetailPage({
   )
 
   return (
-    <div className="bg-[#F8FAFC] min-h-screen py-6">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 space-y-6">
+    <div className="bg-[#F5F5F5] min-h-screen py-4 sm:py-6">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 space-y-4">
         <ProductViewTracker productUuid={product.uuid} />
         {/* Breadcrumb Navigation */}
-        <nav className="flex items-center gap-2 text-xs text-[#64748B]">
+        <nav aria-label="Breadcrumb" className="flex items-center gap-2 text-xs text-[#737373]">
           <Link href="/" className="hover:text-[#007D9C] transition-colors">
             Home
           </Link>
-          <ChevronRight className="w-3.5 h-3.5 text-[#94A3B8]" />
+          <ChevronRight className="w-3.5 h-3.5 text-[#A3A3A3]" aria-hidden="true" />
           <Link href="/products" className="hover:text-[#007D9C] transition-colors">
             Catalog
           </Link>
           {product.category_name && (
             <>
-              <ChevronRight className="w-3.5 h-3.5 text-[#94A3B8]" />
+              <ChevronRight className="w-3.5 h-3.5 text-[#A3A3A3]" aria-hidden="true" />
               <Link
                 href={`/products?category=${encodeURIComponent(product.category_uuid || '')}`}
                 className="hover:text-[#007D9C] transition-colors"
@@ -98,22 +98,11 @@ export default async function ProductDetailPage({
               </Link>
             </>
           )}
-          <ChevronRight className="w-3.5 h-3.5 text-[#94A3B8]" />
-          <span className="font-semibold text-[#0F172A] truncate max-w-xs sm:max-w-md">
+          <ChevronRight className="w-3.5 h-3.5 text-[#A3A3A3]" aria-hidden="true" />
+          <span className="font-semibold text-[#262626] truncate max-w-xs sm:max-w-md">
             {product.name}
           </span>
         </nav>
-
-        {/* Back Link */}
-        <div>
-          <Link
-            href="/products"
-            className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#64748B] hover:text-[#007D9C] transition-colors"
-          >
-            <ArrowLeft className="w-3.5 h-3.5" />
-            <span>Back to Products</span>
-          </Link>
-        </div>
 
         {/* Interactive Product Details */}
         <ProductDetailView
@@ -126,21 +115,21 @@ export default async function ProductDetailPage({
 
         {/* Related Products Section */}
         {relatedProducts.length > 0 && (
-          <section className="pt-10 border-t border-[#E2E8F0] space-y-5">
-            <div className="flex items-center justify-between">
+          <section className="bg-white rounded-[10px] border border-[#ECECEC] p-4 sm:p-5 space-y-4">
+            <div className="flex items-center justify-between gap-4">
               <div>
-                <h2 className="text-lg sm:text-xl font-bold text-[#0F172A] tracking-tight">
+                <h2 className="text-lg sm:text-xl font-bold text-[#262626] tracking-tight font-heading">
                   Frequently Paired With
                 </h2>
-                <p className="text-xs text-[#64748B]">
+                <p className="text-xs text-[#737373] mt-0.5">
                   Complete your gear setup with matching hardware accessories.
                 </p>
               </div>
               <Link
                 href="/products"
-                className="text-xs font-semibold text-[#007D9C] hover:text-[#00657E] transition-colors"
+                className="text-sm font-semibold text-[#007D9C] hover:text-[#00637C] transition-colors shrink-0 font-heading"
               >
-                View Catalog →
+                See all
               </Link>
             </div>
 

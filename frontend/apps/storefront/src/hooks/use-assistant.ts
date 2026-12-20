@@ -258,7 +258,7 @@ export const useAssistant = create<AssistantState>()((set, get) => ({
           ? "You have reached today’s limit. Please try again tomorrow or contact support."
           : err instanceof Error
             ? err.message
-            : "Something went wrong. Please try again.";
+            : "Could not reach the shopping assistant. Check your connection and try again.";
 
       set((s) => ({
         isLoading: false,
