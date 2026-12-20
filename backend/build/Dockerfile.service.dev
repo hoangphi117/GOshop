@@ -1,7 +1,7 @@
 # Development image for every Go service: prebuilt binary, no air.
 # `SERVICE` selects which cmd/ package to bake. Build:
 #   docker build -f build/Dockerfile.service.dev --build-arg SERVICE=order .
-FROM golang:1.26.10-alpine AS builder
+FROM golang:1.26.12-alpine AS builder
 
 # GOTOOLCHAIN=local: never try to download a newer toolchain than the image's.
 ENV GOTOOLCHAIN=local \
