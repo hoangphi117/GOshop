@@ -11,6 +11,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { toast } from "sonner";
 import { useAuthStore } from "@/stores/auth-store";
+import { GoLoader, GoPreloader } from "@/components/ui/go-loader";
 import { authFetch } from "@/lib/api";
 import { formatCurrency, formatDate, formatDateTime } from "@/lib/format";
 import { getImageUrl, extractErrorMessage } from "@/lib/utils";
@@ -574,7 +575,9 @@ function MyOrdersPageContent() {
     try {
       const baseUrl =
         process.env.NEXT_PUBLIC_API_URL || "http://localhost:8080";
-      const isVnPay = (order.payment_method || "").toUpperCase().includes("VNPAY");
+      const isVnPay = (order.payment_method || "")
+        .toUpperCase()
+        .includes("VNPAY");
       const provider = isVnPay ? "vnpay" : "momo";
       const providerLabel = isVnPay ? "VNPAY" : "MoMo";
       const res = await authFetch(`${baseUrl}/api/v1/payments/create-intent`, {
@@ -690,12 +693,12 @@ function MyOrdersPageContent() {
     return [1, "...", current - 1, current, current + 1, "...", total];
   };
 
-  // Order Fulfillment Status Badge (Flat, MASTER.md compliant, rounded-md)
+  // Order Fulfillment Status Badge (borderless, no background)
   const getOrderStatusBadge = (status: string) => {
     const s = (status || "").toUpperCase();
     if (s.includes("DELIVER") || s.includes("COMPLETE")) {
       return (
-        <span className="px-2.5 py-1 rounded-md bg-[#ECFDF5] text-[#059669] text-xs font-semibold inline-flex items-center gap-1.5 border border-[#A7F3D0]">
+        <span className="text-[#059669] text-xs font-semibold inline-flex items-center gap-1.5">
           <CheckCircle2 className="w-3.5 h-3.5" />
           {status}
         </span>
@@ -703,7 +706,7 @@ function MyOrdersPageContent() {
     }
     if (s.includes("SHIP") || s.includes("TRANSIT")) {
       return (
-        <span className="px-2.5 py-1 rounded-md bg-[#E6F7FB] text-[#007D9C] text-xs font-semibold inline-flex items-center gap-1.5 border border-[#00ADD8]/40">
+        <span className="text-[#007D9C] text-xs font-semibold inline-flex items-center gap-1.5">
           <Truck className="w-3.5 h-3.5" />
           {status}
         </span>
@@ -711,7 +714,7 @@ function MyOrdersPageContent() {
     }
     if (s.includes("CONFIRM")) {
       return (
-        <span className="px-2.5 py-1 rounded-md bg-[#E6F7FB] text-[#007D9C] text-xs font-semibold inline-flex items-center gap-1.5 border border-[#00ADD8]/30">
+        <span className="text-[#007D9C] text-xs font-semibold inline-flex items-center gap-1.5">
           <CheckCircle2 className="w-3.5 h-3.5" />
           {status}
         </span>
@@ -719,7 +722,7 @@ function MyOrdersPageContent() {
     }
     if (s.includes("PENDING")) {
       return (
-        <span className="px-2.5 py-1 rounded-md bg-[#FFFBEB] text-[#D97706] text-xs font-semibold inline-flex items-center gap-1.5 border border-[#FDE68A]">
+        <span className="text-[#D97706] text-xs font-semibold inline-flex items-center gap-1.5">
           <Clock className="w-3.5 h-3.5" />
           {status}
         </span>
@@ -727,7 +730,7 @@ function MyOrdersPageContent() {
     }
     if (s.includes("CANCEL")) {
       return (
-        <span className="px-2.5 py-1 rounded-md bg-[#FEF2F2] text-[#DC2626] text-xs font-semibold inline-flex items-center gap-1.5 border border-[#FECACA]">
+        <span className="text-[#DC2626] text-xs font-semibold inline-flex items-center gap-1.5">
           <AlertCircle className="w-3.5 h-3.5" />
           {status}
         </span>
@@ -735,26 +738,26 @@ function MyOrdersPageContent() {
     }
     if (s.includes("RETURN")) {
       return (
-        <span className="px-2.5 py-1 rounded-md bg-[#F5F3FF] text-[#7C3AED] text-xs font-semibold inline-flex items-center gap-1.5 border border-[#DDD6FE]">
+        <span className="text-[#7C3AED] text-xs font-semibold inline-flex items-center gap-1.5">
           <RotateCcw className="w-3.5 h-3.5" />
           {status}
         </span>
       );
     }
     return (
-      <span className="px-2.5 py-1 rounded-md bg-slate-100 text-slate-700 text-xs font-semibold inline-flex items-center gap-1.5 border border-[#E2E8F0]">
+      <span className="text-slate-700 text-xs font-semibold inline-flex items-center gap-1.5">
         <Package className="w-3.5 h-3.5" />
         {status || "Processing"}
       </span>
     );
   };
 
-  // Payment Status Badge (Flat, MASTER.md compliant, rounded-md)
+  // Payment Status Badge (borderless, no background)
   const getPaymentStatusBadge = (paymentStatus?: string) => {
     const ps = (paymentStatus || "").toUpperCase();
     if (ps === "PAID") {
       return (
-        <span className="px-2.5 py-1 rounded-md bg-[#ECFDF5] text-[#059669] text-xs font-semibold inline-flex items-center gap-1.5 border border-[#A7F3D0]">
+        <span className="text-[#059669] text-xs font-semibold inline-flex items-center gap-1.5">
           <CheckCircle2 className="w-3.5 h-3.5 text-[#059669]" />
           Paid
         </span>
@@ -762,7 +765,7 @@ function MyOrdersPageContent() {
     }
     if (ps === "UNPAID") {
       return (
-        <span className="px-2.5 py-1 rounded-md bg-[#FFFBEB] text-[#D97706] text-xs font-semibold inline-flex items-center gap-1.5 border border-[#FDE68A]">
+        <span className="text-[#D97706] text-xs font-semibold inline-flex items-center gap-1.5">
           <Clock className="w-3.5 h-3.5 text-[#D97706]" />
           Unpaid
         </span>
@@ -770,14 +773,14 @@ function MyOrdersPageContent() {
     }
     if (ps.includes("REFUND")) {
       return (
-        <span className="px-2.5 py-1 rounded-md bg-[#F5F3FF] text-[#7C3AED] text-xs font-semibold inline-flex items-center gap-1.5 border border-[#DDD6FE]">
+        <span className="text-[#7C3AED] text-xs font-semibold inline-flex items-center gap-1.5">
           <RefreshCw className="w-3.5 h-3.5 text-[#7C3AED]" />
           {paymentStatus}
         </span>
       );
     }
     return (
-      <span className="px-2.5 py-1 rounded-md bg-slate-100 text-slate-700 text-xs font-semibold inline-flex items-center gap-1.5 border border-[#E2E8F0]">
+      <span className="text-slate-700 text-xs font-semibold inline-flex items-center gap-1.5">
         <CreditCard className="w-3.5 h-3.5 text-slate-500" />
         {paymentStatus || "Pending"}
       </span>
@@ -975,13 +978,14 @@ function MyOrdersPageContent() {
     { key: "RETURNED", label: "Returned" },
   ];
 
-  if (loading) {
-    return (
-      <div className="p-10 rounded-md bg-white border border-[#E2E8F0] flex items-center justify-center min-h-[760px]">
-        <div className="w-8 h-8 rounded-md border-2 border-[#007D9C] border-t-transparent animate-spin" />
-      </div>
-    );
-  }
+  const orderLoader = (
+    <GoPreloader
+      loading={loading}
+      mode="panel"
+      width={180}
+      label="Loading orders"
+    />
+  );
 
   // ==========================================
   // VIEW 1: ORDER DETAIL VIEW (MASTER.md COMPLIANT)
@@ -1160,7 +1164,7 @@ function MyOrdersPageContent() {
                   This order has been cancelled. Any pre-authorized charges will
                   be refunded according to your payment provider’s policy.
                 </p>
-                <p className="text-[11px] text-[#DC2626] font-medium pt-1">
+                <p className="text-sm text-[#DC2626] font-medium pt-1">
                   Updated: {formatDateTime(selectedOrder.created_at)}
                 </p>
               </div>
@@ -1289,7 +1293,7 @@ function MyOrdersPageContent() {
             <div className="text-xs space-y-2">
               <div className="flex items-center justify-between bg-[#F8FAFC] border border-[#E2E8F0] rounded-md p-2.5">
                 <div>
-                  <span className="text-[#64748B] block text-[11px]">
+                  <span className="text-[#64748B] block text-sm">
                     Carrier
                   </span>
                   <span className="font-bold text-[#0F172A] font-heading">
@@ -1298,7 +1302,7 @@ function MyOrdersPageContent() {
                 </div>
                 {selectedOrder.shipping_code ? (
                   <div className="text-right">
-                    <span className="text-[#64748B] block text-[11px]">
+                    <span className="text-[#64748B] block text-sm">
                       Tracking No.
                     </span>
                     <div className="flex items-center gap-1.5">
@@ -1316,7 +1320,7 @@ function MyOrdersPageContent() {
                     </div>
                   </div>
                 ) : (
-                  <span className="text-[11px] text-[#64748B]">
+                  <span className="text-sm text-[#64748B]">
                     Tracking pending dispatch
                   </span>
                 )}
@@ -1466,7 +1470,7 @@ function MyOrdersPageContent() {
                   <span className="text-sm font-bold text-[#0F172A] font-heading block">
                     Order Total
                   </span>
-                  <span className="text-[11px] text-[#64748B]">
+                  <span className="text-sm text-[#64748B]">
                     Payment via{" "}
                     {selectedOrder.payment_method || "Online Payment"}
                   </span>
@@ -1522,9 +1526,11 @@ function MyOrdersPageContent() {
                 <span>
                   {selectedOrder.payment_method?.toUpperCase().includes("VNPAY")
                     ? "Pay Now (VNPAY)"
-                    : selectedOrder.payment_method?.toUpperCase().includes("MOMO")
-                    ? "Pay Now (MoMo)"
-                    : "Pay Now"}
+                    : selectedOrder.payment_method
+                          ?.toUpperCase()
+                          .includes("MOMO")
+                      ? "Pay Now (MoMo)"
+                      : "Pay Now"}
                 </span>
               </button>
             )}
@@ -1592,20 +1598,19 @@ function MyOrdersPageContent() {
   // VIEW 2: ORDER HISTORY LIST VIEW (WITHOUT PROCESS BAR)
   // ==========================================
   return (
-    <div className="space-y-6 font-body">
+    <div className="relative space-y-3 font-body min-h-[760px]">
+      {orderLoader}
       {/* Page Header */}
-      <div className="bg-white border border-[#E2E8F0] rounded-md p-6">
-        <h1 className="font-bold text-2xl text-[#0F172A] tracking-tight font-heading">
-          My Orders
-        </h1>
-        <p className="text-sm text-[#64748B] mt-1">
-          Track, manage, and view detailed invoices for your hardware &
-          merchandise orders.
-        </p>
-      </div>
+      <h1 className="font-bold text-2xl text-[#0F172A] tracking-tight font-heading">
+        My Orders
+      </h1>
+      <p className="text-sm text-[#64748B]">
+        Track, manage, and view detailed invoices for your hardware &
+        merchandise orders.
+      </p>
 
       {/* Filter Tabs Bar */}
-      <div className="flex flex-wrap gap-2 border-b border-[#E2E8F0] pb-3 text-xs font-semibold font-heading">
+      <div className="flex flex-wrap gap-2 border-b border-[#E2E8F0] text-xs font-semibold font-heading">
         {filterTabs.map((tab) => {
           const isActive = filter === tab.key;
           return (
@@ -1640,6 +1645,7 @@ function MyOrdersPageContent() {
           </div>
           <input
             type="text"
+            aria-label="Search by Order ID or Product name"
             value={searchInput}
             onChange={(e) => setSearchInput(e.target.value)}
             placeholder="Search by Order ID or Product name..."
@@ -1719,14 +1725,22 @@ function MyOrdersPageContent() {
             return (
               <div
                 key={order.uuid}
+                role="button"
+                tabIndex={0}
                 onClick={() => handleOpenOrderDetails(order)}
-                className="bg-white border border-[#E2E8F0] hover:border-[#007D9C]/50 rounded-md overflow-hidden cursor-pointer"
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    handleOpenOrderDetails(order);
+                  }
+                }}
+                className="bg-white border border-[#CBD5E1] hover:border-[#007D9C]/70 rounded-md overflow-hidden cursor-pointer transition-colors"
               >
                 {/* Header Row: Order ID, Date, Badges */}
-                <div className="p-4 bg-[#F8FAFC] border-b border-[#E2E8F0] flex flex-wrap items-center justify-between gap-4">
+                <div className="p-4 bg-white border-b border-[#CBD5E1] flex flex-wrap items-center justify-between gap-4">
                   <div className="flex flex-wrap items-center gap-4 text-xs">
                     <div>
-                      <span className="text-[#64748B] block text-[11px]">
+                      <span className="text-[#64748B] block text-sm">
                         Order ID
                       </span>
                       <span className="font-bold text-[#0F172A] font-mono text-sm">
@@ -1737,7 +1751,7 @@ function MyOrdersPageContent() {
                     </div>
                     <div className="h-6 w-px bg-[#E2E8F0]" />
                     <div>
-                      <span className="text-[#64748B] block text-[11px]">
+                      <span className="text-[#64748B] block text-sm">
                         Placed On
                       </span>
                       <span className="font-semibold text-[#0F172A] font-heading">
@@ -1748,7 +1762,7 @@ function MyOrdersPageContent() {
                       <>
                         <div className="h-6 w-px bg-[#E2E8F0] hidden sm:block" />
                         <div className="hidden sm:block">
-                          <span className="text-[#64748B] block text-[11px]">
+                          <span className="text-[#64748B] block text-sm">
                             Destination
                           </span>
                           <span className="text-slate-700 truncate max-w-xs block">
@@ -1787,7 +1801,7 @@ function MyOrdersPageContent() {
                             : "Standard Hardware Shipment"}
                         </h4>
                         {order.items?.[0]?.variant_title && (
-                          <span className="inline-block mt-0.5 px-1.5 py-0.5 rounded text-[10px] font-medium bg-[#F0F9FB] text-[#007D9C] border border-[#E0F7FC]">
+                          <span className="inline-block mt-0.5 rounded text-xs font-medium text-[#007D9C]">
                             Variant: {order.items[0].variant_title}
                           </span>
                         )}
@@ -1811,7 +1825,7 @@ function MyOrdersPageContent() {
                 </div>
 
                 {/* Footer Action Row */}
-                <div className="p-3.5 bg-[#F8FAFC] border-t border-[#E2E8F0] flex flex-wrap items-center justify-between gap-3">
+                <div className="p-3.5 bg-white border-t border-[#CBD5E1] flex flex-wrap items-center justify-between gap-3">
                   <div className="flex items-center gap-2">
                     <button
                       type="button"
@@ -2180,7 +2194,7 @@ function MyOrdersPageContent() {
                 </p>
               </div>
 
-              <div className="p-3 rounded-md bg-[#F8FAFC] border border-[#E2E8F0] text-[11px] text-slate-600 flex items-start gap-2">
+              <div className="p-3 rounded-md bg-[#F8FAFC] border border-[#E2E8F0] text-sm text-slate-600 flex items-start gap-2">
                 <ShieldCheck className="w-4 h-4 text-[#059669] shrink-0 mt-0.5" />
                 <span>
                   Confirming delivery completes this order and unlocks product
@@ -2244,11 +2258,8 @@ export default function MyOrdersPage() {
   return (
     <Suspense
       fallback={
-        <div className="p-12 text-center text-[#64748B] space-y-2 bg-white border border-[#E2E8F0] rounded-md">
-          <RefreshCw className="w-6 h-6 animate-spin mx-auto text-[#007D9C]" />
-          <p className="text-xs font-semibold font-heading">
-            Loading orders...
-          </p>
+        <div className="p-12 text-center text-[#64748B] flex flex-col items-center justify-center gap-3 bg-white border border-[#E2E8F0] rounded-md min-h-[360px]">
+          <GoLoader width={160} label="Loading orders" />
         </div>
       }
     >

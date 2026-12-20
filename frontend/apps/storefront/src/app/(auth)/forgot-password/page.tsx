@@ -74,7 +74,7 @@ export default function ForgotPasswordPage() {
       const message =
         err instanceof Error
           ? err.message
-          : "An error occurred. Please try again.";
+          : "Could not send the password reset link. Check your connection and try again.";
       setGeneralError(message);
     } finally {
       setLoading(false);
@@ -200,13 +200,17 @@ export default function ForgotPasswordPage() {
                   className="flex flex-col gap-4"
                 >
                   <div className="flex flex-col gap-1.5">
-                    <label className="text-xs font-bold text-[#131B2A] flex items-center gap-1">
+                    <label
+                      htmlFor="forgot-password-email"
+                      className="text-xs font-bold text-[#131B2A] flex items-center gap-1"
+                    >
                       <span>Email Address</span>
                       <span className="text-rose-600">*</span>
                     </label>
                     <div className="relative flex items-center">
                       <Mail className="w-5 h-5 absolute left-3 text-[#6F797E] pointer-events-none" />
                       <input
+                        id="forgot-password-email"
                         type="email"
                         required
                         value={email}
@@ -224,7 +228,7 @@ export default function ForgotPasswordPage() {
                       />
                     </div>
                     {emailError && (
-                      <p className="text-[11px] font-medium text-rose-600 flex items-center gap-1 mt-0.5">
+                      <p className="text-sm font-medium text-rose-600 flex items-center gap-1 mt-0.5">
                         <AlertCircle className="w-3 h-3 shrink-0" />
                         <span>{emailError}</span>
                       </p>

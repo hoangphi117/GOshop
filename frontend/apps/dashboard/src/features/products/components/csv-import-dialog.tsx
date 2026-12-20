@@ -140,10 +140,10 @@ export function CSVImportDialog({ open, onOpenChange }: CSVImportDialogProps) {
                   Variants Enabled
                 </Badge>
               </p>
-              <code className='block rounded bg-muted px-1.5 py-1 text-[11px] font-mono break-all'>
+              <code className='block rounded bg-muted px-1.5 py-1 text-sm font-mono break-all'>
                 name,price,description,imageUrl,category_id,stock,sku,variant_title,variant_sku,variant_price,variant_attributes
               </code>
-              <p className='text-[11px] text-muted-foreground'>
+              <p className='text-sm text-muted-foreground'>
                 Supports multi-variant products (Shopify-style multi-row) & single products.
               </p>
             </div>

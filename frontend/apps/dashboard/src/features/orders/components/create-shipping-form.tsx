@@ -157,7 +157,7 @@ export function CreateShippingForm({
             <h3 className='text-xs font-semibold tracking-wider text-foreground uppercase'>
               Create Shipping Order
             </h3>
-            <p className='text-[11px] text-muted-foreground'>
+            <p className='text-sm text-muted-foreground'>
               Dispatch parcel to delivery carrier (GHN Giao Hàng Nhanh / Manual)
             </p>
           </div>
@@ -168,7 +168,7 @@ export function CreateShippingForm({
       <div className='flex items-start gap-2 rounded-md border bg-muted/40 p-2.5 text-xs'>
         <MapPin className='mt-0.5 size-3.5 shrink-0 text-muted-foreground' />
         <div className='space-y-0.5'>
-          <span className='text-[11px] font-semibold text-muted-foreground uppercase'>
+          <span className='text-sm font-semibold text-muted-foreground uppercase'>
             Customer Delivery Address
           </span>
           <p className='text-foreground'>{shippingAddress || 'Not provided'}</p>
@@ -231,7 +231,7 @@ export function CreateShippingForm({
       {/* Cascading GHN Location Selection */}
       <div className='grid grid-cols-1 gap-3 rounded-lg border bg-muted/20 p-3 sm:grid-cols-3'>
         <div className='space-y-1.5'>
-          <label className='text-[11px] font-semibold text-muted-foreground'>
+          <label className='text-sm font-semibold text-muted-foreground'>
             1. Province / City
           </label>
           <Select
@@ -261,7 +261,7 @@ export function CreateShippingForm({
         </div>
 
         <div className='space-y-1.5'>
-          <label className='text-[11px] font-semibold text-muted-foreground'>
+          <label className='text-sm font-semibold text-muted-foreground'>
             2. District
           </label>
           <Select
@@ -295,7 +295,7 @@ export function CreateShippingForm({
         </div>
 
         <div className='space-y-1.5'>
-          <label className='text-[11px] font-semibold text-muted-foreground'>
+          <label className='text-sm font-semibold text-muted-foreground'>
             3. Ward / Commune
           </label>
           <Select
@@ -335,7 +335,7 @@ export function CreateShippingForm({
       {/* Package Dimensions & Weight */}
       <div className='grid grid-cols-2 gap-3 sm:grid-cols-4'>
         <div className='space-y-1.5'>
-          <label className='flex items-center gap-1 text-[11px] font-semibold text-muted-foreground'>
+          <label className='flex items-center gap-1 text-sm font-semibold text-muted-foreground'>
             <Package className='size-3' /> Weight (grams)
           </label>
           <Input
@@ -348,7 +348,7 @@ export function CreateShippingForm({
           />
         </div>
         <div className='space-y-1.5'>
-          <label className='text-[11px] font-semibold text-muted-foreground'>
+          <label className='text-sm font-semibold text-muted-foreground'>
             Length (cm)
           </label>
           <Input
@@ -361,7 +361,7 @@ export function CreateShippingForm({
           />
         </div>
         <div className='space-y-1.5'>
-          <label className='text-[11px] font-semibold text-muted-foreground'>
+          <label className='text-sm font-semibold text-muted-foreground'>
             Width (cm)
           </label>
           <Input
@@ -374,7 +374,7 @@ export function CreateShippingForm({
           />
         </div>
         <div className='space-y-1.5'>
-          <label className='text-[11px] font-semibold text-muted-foreground'>
+          <label className='text-sm font-semibold text-muted-foreground'>
             Height (cm)
           </label>
           <Input

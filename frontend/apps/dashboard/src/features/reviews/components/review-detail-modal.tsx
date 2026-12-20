@@ -125,7 +125,7 @@ export function ReviewDetailModal({
                 <span className="font-medium text-foreground text-sm line-clamp-1">
                   {review.product_name}
                 </span>
-                <span className="text-muted-foreground block font-mono text-[11px] truncate">
+                <span className="text-muted-foreground block font-mono text-sm truncate">
                   {review.product_uuid}
                 </span>
               </div>
@@ -193,7 +193,7 @@ export function ReviewDetailModal({
                   <MessageSquare className="h-3.5 w-3.5" /> Official Store Response
                 </h4>
                 {review.reply_at && (
-                  <span className="text-[11px] text-muted-foreground flex items-center gap-1">
+                  <span className="text-sm text-muted-foreground flex items-center gap-1">
                     <Calendar className="h-3 w-3" /> {formatDate(review.reply_at)}
                   </span>
                 )}

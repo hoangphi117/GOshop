@@ -724,6 +724,25 @@ func isNotFound(err error) bool {
 	return errors.Is(err, pgx.ErrNoRows) || errors.Is(err, sql.ErrNoRows)
 }
 
+func (as *authService) syncGoogleAvatarIfEmpty(ctx context.Context, user sqlc.User, picture string) sqlc.User {
+	pic := strings.TrimSpace(picture)
+	if pic == "" {
+		return user
+	}
+	if user.UserAvatarUrl != nil && strings.TrimSpace(*user.UserAvatarUrl) != "" {
+		return user
+	}
+	updated, err := as.userRepo.UpdateAvatar(ctx, sqlc.UpdateUserAvatarParams{
+		UserUuid:  user.UserUuid,
+		AvatarUrl: &pic,
+	})
+	if err != nil {
+		logger.Log.Warn().Err(err).Int32("user_id", user.UserID).Msg("Failed to backfill Google avatar for existing user")
+		return user
+	}
+	return updated
+}
+
 func (as *authService) findOrCreateGoogleUser(ctx context.Context, payload *dto.GoogleTokenInfo) (sqlc.User, error) {
 	provider := "google"
 	oauthID := payload.Sub
@@ -731,7 +750,7 @@ func (as *authService) findOrCreateGoogleUser(ctx context.Context, payload *dto.
 
 	user, err := as.userRepo.GetByOAuth(ctx, provider, oauthID)
 	if err == nil {
-		return user, nil
+		return as.syncGoogleAvatarIfEmpty(ctx, user, payload.Picture), nil
 	}
 	if !isNotFound(err) {
 		return sqlc.User{}, utils.WrapError(utils.ErrCodeInternal, "failed to query user by OAuth provider and ID", err)
@@ -739,7 +758,7 @@ func (as *authService) findOrCreateGoogleUser(ctx context.Context, payload *dto.
 
 	user, err = as.userRepo.GetByEmail(ctx, email)
 	if err == nil {
-		return user, nil
+		return as.syncGoogleAvatarIfEmpty(ctx, user, payload.Picture), nil
 	}
 	if !isNotFound(err) {
 		return sqlc.User{}, utils.WrapError(utils.ErrCodeInternal, "failed to query user by email", err)

@@ -155,7 +155,7 @@ export function OrderStatusChart({ fromDate, toDate }: OrderStatusChartProps = {
             </ResponsiveContainer>
             <div className='pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center'>
               <span className='text-2xl font-bold tracking-tight text-foreground'>{totalOrders}</span>
-              <span className='text-[11px] text-muted-foreground uppercase font-medium'>Orders</span>
+              <span className='text-sm text-muted-foreground uppercase font-medium'>Orders</span>
             </div>
           </div>
 

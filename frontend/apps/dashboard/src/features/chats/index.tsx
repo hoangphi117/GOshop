@@ -417,7 +417,7 @@ function MessageContent({
         )}
 
         {total !== null && (
-          <div className='flex items-center justify-between border-t border-current/10 pt-1 text-[11px] opacity-90'>
+          <div className='flex items-center justify-between border-t border-current/10 pt-1 text-sm opacity-90'>
             <span className='opacity-75'>
               {itemCount
                 ? `${itemCount} ${itemCount === 1 ? 'item' : 'items'}`
@@ -1203,7 +1203,7 @@ export function Chats() {
                 {isSearchOpen && debouncedSearch && (
                   <div className='absolute top-full right-0 left-0 z-50 mt-1.5 animate-in overflow-hidden rounded-lg border bg-popover text-popover-foreground shadow-xl fade-in-50 zoom-in-95'>
                     <div className='flex items-center justify-between border-b bg-muted/40 px-3 py-1.5'>
-                      <span className='text-[11px] font-medium text-muted-foreground'>
+                      <span className='text-sm font-medium text-muted-foreground'>
                         Global User Search
                       </span>
                       {isSearchingUsers && (
@@ -1250,7 +1250,7 @@ export function Chats() {
                                     <div className='truncate text-xs font-medium'>
                                       {u.full_name || 'Unnamed User'}
                                     </div>
-                                    <div className='truncate text-[11px] text-muted-foreground'>
+                                    <div className='truncate text-sm text-muted-foreground'>
                                       {u.email}
                                     </div>
                                   </div>
@@ -1332,7 +1332,7 @@ export function Chats() {
                 <div className='space-y-1 p-8 text-center text-xs text-muted-foreground'>
                   <MessagesSquare className='mx-auto mb-2 h-6 w-6 text-muted-foreground/60' />
                   <p className='font-medium'>No conversations found</p>
-                  <p className='text-[11px]'>
+                  <p className='text-sm'>
                     Customer conversations will appear here.
                   </p>
                 </div>
@@ -1406,7 +1406,7 @@ export function Chats() {
             </div>
 
             {(conversationPageNumber > 1 || hasNextConversationPage) && (
-              <div className='flex items-center justify-between gap-2 border-t border-border/60 px-3 py-2 text-[11px] text-muted-foreground'>
+              <div className='flex items-center justify-between gap-2 border-t border-border/60 px-3 py-2 text-sm text-muted-foreground'>
                 <button
                   type='button'
                   disabled={conversationPageNumber <= 1 || isConversationsFetching}
@@ -1492,7 +1492,7 @@ export function Chats() {
                           </span>
                         )}
                       </div>
-                      <p className='text-[11px] text-muted-foreground'>
+                      <p className='text-sm text-muted-foreground'>
                         {activeConversation.user_email}
                       </p>
                     </div>
@@ -1567,7 +1567,7 @@ export function Chats() {
                           <div key={msg.uuid} className='flex flex-col'>
                             {showDivider && (
                               <div className='my-2 flex items-center justify-center'>
-                                <span className='rounded-full border bg-muted px-2.5 py-0.5 text-[11px] font-medium text-muted-foreground shadow-xs'>
+                                <span className='rounded-full border bg-muted px-2.5 py-0.5 text-sm font-medium text-muted-foreground shadow-xs'>
                                   {formatDividerTime(msg.created_at)}
                                 </span>
                               </div>
@@ -1702,7 +1702,7 @@ export function Chats() {
                                       {replyQuote && (
                                         <div
                                           className={cn(
-                                            'flex items-center gap-1.5 border-b px-3 py-1 text-[11px] select-none',
+                                            'flex items-center gap-1.5 border-b px-3 py-1 text-sm select-none',
                                             isAdmin
                                               ? 'border-white/15 bg-black/25 text-primary-foreground/90'
                                               : 'border-border/50 bg-muted/90 text-muted-foreground'
@@ -1842,10 +1842,10 @@ export function Chats() {
                       <div className='flex min-w-0 items-center gap-2'>
                         <Reply className='h-3.5 w-3.5 shrink-0 text-primary' />
                         <div className='min-w-0'>
-                          <span className='block text-[11px] font-semibold'>
+                          <span className='block text-sm font-semibold'>
                             {replyingTo.sender}
                           </span>
-                          <span className='block max-w-md truncate text-[11px] text-muted-foreground'>
+                          <span className='block max-w-md truncate text-sm text-muted-foreground'>
                             {replyingTo.content}
                           </span>
                         </div>
@@ -1896,7 +1896,7 @@ export function Chats() {
                           </div>
                         )
                       })}
-                      <div className='shrink-0 px-1 text-[11px] font-medium text-muted-foreground'>
+                      <div className='shrink-0 px-1 text-sm font-medium text-muted-foreground'>
                         {pendingFiles.length}{' '}
                         {pendingFiles.length === 1 ? 'file' : 'files'}
                       </div>

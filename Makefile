@@ -284,6 +284,15 @@ dev-host-run:
 	powershell -NoProfile -Command "Copy-Item frontend/apps/storefront/.env.dev-host frontend/apps/storefront/.env.local -Force"
 	powershell -ExecutionPolicy Bypass -File ./scripts/dev.ps1
 
+# Start Storefront dev server behind nginx edge (:3001 -> next dev :3002).
+# Keeps page and API on one origin so HttpOnly refresh cookies work.
+dev-storefront:
+	powershell -NoProfile -ExecutionPolicy Bypass -File ./scripts/dev-storefront.ps1
+
+# Start Admin Dashboard dev server (Vite).
+dev-dashboard:
+	cd frontend && pnpm dev:dashboard
+
 # Verify every gateway-proxied route answers (fails on 502). Run after `make dev`
 # or `make dev-host`: a service added to prod compose but not to dev compose has
 # no build-time symptom, only a bare 502 once a page asks for it.
@@ -460,5 +469,5 @@ kafka-reset-group:
 logq:
 	powershell -NoProfile -ExecutionPolicy Bypass -File scripts/logq.ps1 '$(Q)' -Hours $(or $(HOURS),2) -Limit $(or $(LIMIT),10)
 
-.PHONY: importdb exportdb server worker ws-gateway identity notification payment coupon inventory catalog order chat media build-identity build-notification build-payment build-coupon build-inventory build-catalog build-order build-chat build-media migrate-create migrate-up migrate-down sqlc build build-worker build-ws-gateway run-binary prod stop-prod logs-prod bash noapp stop-noapp dev stop-dev dev-host smoke-dev check-parity check-drift check-drift-dev switch-stack swagger loadtest stresstest spiketest test-kafka-integration kafka-env kafka-sasl-users kafka-acls kafka-acl-verify kafka-tls-certs check-dlq clear-dlq kafka-health kafka-reset-group logq seed seed-docker env-dev env-prod
+.PHONY: importdb exportdb server worker ws-gateway identity notification payment coupon inventory catalog order chat media build-identity build-notification build-payment build-coupon build-inventory build-catalog build-order build-chat build-media migrate-create migrate-up migrate-down sqlc build build-worker build-ws-gateway run-binary prod stop-prod logs-prod bash noapp stop-noapp dev stop-dev dev-host dev-storefront dev-dashboard smoke-dev check-parity check-drift check-drift-dev switch-stack swagger loadtest stresstest spiketest test-kafka-integration kafka-env kafka-sasl-users kafka-acls kafka-acl-verify kafka-tls-certs check-dlq clear-dlq kafka-health kafka-reset-group logq seed seed-docker env-dev env-prod
 

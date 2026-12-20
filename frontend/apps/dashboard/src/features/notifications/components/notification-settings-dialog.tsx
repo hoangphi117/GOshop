@@ -118,7 +118,7 @@ export function NotificationSettingsDialog({
                 <p className='font-semibold text-foreground text-xs'>
                   Chime Sound Effect
                 </p>
-                <p className='text-[11px] text-muted-foreground'>
+                <p className='text-sm text-muted-foreground'>
                   Play an audio chime whenever a real-time notification arrives.
                 </p>
               </div>
@@ -140,7 +140,7 @@ export function NotificationSettingsDialog({
                 <p className='font-semibold text-foreground text-xs'>
                   Desktop Push Notifications
                 </p>
-                <p className='text-[11px] text-muted-foreground'>
+                <p className='text-sm text-muted-foreground'>
                   {isSupported
                     ? 'Display OS native banners when the dashboard tab is in the background.'
                     : 'Desktop notifications are not supported in this browser.'}
@@ -160,7 +160,7 @@ export function NotificationSettingsDialog({
             <h4 className='text-xs font-bold text-foreground tracking-tight'>
               Active Notification Channels
             </h4>
-            <p className='text-[11px] text-muted-foreground'>
+            <p className='text-sm text-muted-foreground'>
               Turn off channels to mute sound and banner toasts for specific activity types.
             </p>
 

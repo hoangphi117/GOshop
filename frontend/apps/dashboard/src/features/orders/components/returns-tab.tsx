@@ -86,7 +86,8 @@ export function ReturnsTab({ orderUUID, order }: ReturnsTabProps) {
             No Return Request
           </h3>
           <p className='mt-1 max-w-sm text-xs leading-relaxed'>
-            No return, exchange, or refund request has been initiated for this order.
+            No return, exchange, or refund request has been initiated for this
+            order.
           </p>
         </CardContent>
       </Card>
@@ -98,8 +99,7 @@ export function ReturnsTab({ orderUUID, order }: ReturnsTabProps) {
     variant: 'secondary' as const,
   }
 
-  const orderTotal =
-    returnData.order?.total_amount || order?.total_amount || 0
+  const orderTotal = returnData.order?.total_amount || order?.total_amount || 0
   const refundedTotal =
     returnData.order?.refunded_amount || order?.refunded_amount || 0
   const remainingRefundable = Math.max(0, orderTotal - refundedTotal)
@@ -199,7 +199,9 @@ export function ReturnsTab({ orderUUID, order }: ReturnsTabProps) {
   }
 
   const openRefundModal = () => {
-    setRefundAmount(remainingRefundable > 0 ? remainingRefundable.toString() : '')
+    setRefundAmount(
+      remainingRefundable > 0 ? remainingRefundable.toString() : ''
+    )
     setRefundDialogOpen(true)
   }
 
@@ -221,7 +223,8 @@ export function ReturnsTab({ orderUUID, order }: ReturnsTabProps) {
               <Badge variant={statusConfig.variant}>{statusConfig.label}</Badge>
             </div>
             <CardDescription className='mt-1 text-xs'>
-              Return ID: <span className='font-mono'>{returnData.return_uuid}</span> •
+              Return ID:{' '}
+              <span className='font-mono'>{returnData.return_uuid}</span> •
               Created on {formatDateTime(returnData.created_at)}
             </CardDescription>
           </div>
@@ -293,15 +296,18 @@ export function ReturnsTab({ orderUUID, order }: ReturnsTabProps) {
         <CardContent className='grid gap-6 md:grid-cols-2'>
           {/* Reason & Customer Note */}
           <div className='space-y-3 rounded-lg border bg-muted/20 p-4 text-xs'>
-            <div className='flex items-center gap-2 text-foreground font-medium'>
+            <div className='flex items-center gap-2 font-medium text-foreground'>
               <AlertCircle className='size-4 text-amber-500' />
               <span>Return Reason & Customer Statement</span>
             </div>
             <div>
-              <p className='font-semibold text-foreground'>{returnData.reason}</p>
+              <p className='font-semibold text-foreground'>
+                {returnData.reason}
+              </p>
               {returnData.admin_note && (
                 <div className='mt-2 rounded border border-blue-200 bg-blue-50 p-2 text-blue-900 dark:border-blue-900/50 dark:bg-blue-950/40 dark:text-blue-300'>
-                  <strong>Admin / Inspection Note:</strong> {returnData.admin_note}
+                  <strong>Admin / Inspection Note:</strong>{' '}
+                  {returnData.admin_note}
                 </div>
               )}
             </div>
@@ -352,12 +358,15 @@ export function ReturnsTab({ orderUUID, order }: ReturnsTabProps) {
           {/* Refund & Bank / Carrier Info */}
           <div className='space-y-3 rounded-lg border bg-muted/20 p-4 text-xs'>
             <div className='flex items-center justify-between'>
-              <div className='flex items-center gap-2 text-foreground font-medium'>
+              <div className='flex items-center gap-2 font-medium text-foreground'>
                 <Building2 className='size-4 text-blue-500' />
                 <span>Refund Banking & Logistics Info</span>
               </div>
               {remainingRefundable > 0 && (
-                <Badge variant='outline' className='text-[10px] text-emerald-600 border-emerald-500/30'>
+                <Badge
+                  variant='outline'
+                  className='border-emerald-500/30 text-[10px] text-emerald-600'
+                >
                   Refundable: {formatCurrency(remainingRefundable)}
                 </Badge>
               )}
@@ -370,7 +379,7 @@ export function ReturnsTab({ orderUUID, order }: ReturnsTabProps) {
                   {returnData.bank_name || '—'}
                 </span>
               </div>
-              <div className='flex justify-between items-center border-b pb-1.5'>
+              <div className='flex items-center justify-between border-b pb-1.5'>
                 <span className='text-muted-foreground'>Account Number:</span>
                 <div className='flex items-center gap-1.5'>
                   <span className='font-mono font-semibold text-foreground'>
@@ -381,7 +390,12 @@ export function ReturnsTab({ orderUUID, order }: ReturnsTabProps) {
                       variant='ghost'
                       size='icon'
                       className='size-5 text-muted-foreground hover:text-foreground'
-                      onClick={() => copyToClipboard(returnData.bank_account!, 'Account number')}
+                      onClick={() =>
+                        copyToClipboard(
+                          returnData.bank_account!,
+                          'Account number'
+                        )
+                      }
                       title='Copy account number'
                     >
                       <Copy className='size-3' />
@@ -401,7 +415,7 @@ export function ReturnsTab({ orderUUID, order }: ReturnsTabProps) {
                   {returnData.shipping_provider || 'Not provided'}
                 </span>
               </div>
-              <div className='flex justify-between items-center border-b pb-1.5'>
+              <div className='flex items-center justify-between border-b pb-1.5'>
                 <span className='text-muted-foreground'>Return Tracking:</span>
                 <div className='flex items-center gap-1.5'>
                   <span className='font-mono font-semibold text-foreground'>
@@ -412,7 +426,12 @@ export function ReturnsTab({ orderUUID, order }: ReturnsTabProps) {
                       variant='ghost'
                       size='icon'
                       className='size-5 text-muted-foreground hover:text-foreground'
-                      onClick={() => copyToClipboard(returnData.shipping_code!, 'Tracking code')}
+                      onClick={() =>
+                        copyToClipboard(
+                          returnData.shipping_code!,
+                          'Tracking code'
+                        )
+                      }
                       title='Copy tracking code'
                     >
                       <Copy className='size-3' />
@@ -446,7 +465,8 @@ export function ReturnsTab({ orderUUID, order }: ReturnsTabProps) {
               Inspect & Receive Returned Goods
             </DialogTitle>
             <DialogDescription className='text-xs'>
-              Confirm parcel arrival at the warehouse. Once received, the inventory stock will be automatically restocked into catalog.
+              Confirm parcel arrival at the warehouse. Once received, the
+              inventory stock will be automatically restocked into catalog.
             </DialogDescription>
           </DialogHeader>
           <div className='space-y-3 py-2 text-xs'>
@@ -455,8 +475,9 @@ export function ReturnsTab({ orderUUID, order }: ReturnsTabProps) {
                 <ShieldCheck className='size-4' />
                 Automatic Inventory Restocking Active
               </div>
-              <p className='mt-1 text-[11px] opacity-90 leading-relaxed'>
-                Product quantities from this order return will be credited back to product inventory stock.
+              <p className='mt-1 text-sm leading-relaxed opacity-90'>
+                Product quantities from this order return will be credited back
+                to product inventory stock.
               </p>
             </div>
             <div className='space-y-1'>
@@ -483,7 +504,9 @@ export function ReturnsTab({ orderUUID, order }: ReturnsTabProps) {
               onClick={handleConfirmInspection}
               disabled={updateStatusMutation.isPending}
             >
-              {updateStatusMutation.isPending ? 'Confirming...' : 'Confirm Goods Receipt & Restock'}
+              {updateStatusMutation.isPending
+                ? 'Confirming...'
+                : 'Confirm Goods Receipt & Restock'}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -495,7 +518,8 @@ export function ReturnsTab({ orderUUID, order }: ReturnsTabProps) {
           <DialogHeader>
             <DialogTitle>Reject Return Request</DialogTitle>
             <DialogDescription>
-              Please state the reason why this return request is being rejected. This note will be communicated to the customer.
+              Please state the reason why this return request is being rejected.
+              This note will be communicated to the customer.
             </DialogDescription>
           </DialogHeader>
           <div className='space-y-3 py-2'>
@@ -521,7 +545,9 @@ export function ReturnsTab({ orderUUID, order }: ReturnsTabProps) {
               onClick={handleReject}
               disabled={updateStatusMutation.isPending}
             >
-              {updateStatusMutation.isPending ? 'Rejecting...' : 'Reject Request'}
+              {updateStatusMutation.isPending
+                ? 'Rejecting...'
+                : 'Reject Request'}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -536,20 +562,23 @@ export function ReturnsTab({ orderUUID, order }: ReturnsTabProps) {
               Execute Customer Refund
             </DialogTitle>
             <DialogDescription className='text-xs'>
-              Record the refund payout to complete the return process and update financial balances.
+              Record the refund payout to complete the return process and update
+              financial balances.
             </DialogDescription>
           </DialogHeader>
           <div className='space-y-3 py-2 text-xs'>
             {/* Customer Banking Shortcut Card */}
             {returnData.bank_account && (
-              <div className='rounded-lg border bg-muted/40 p-3 space-y-1.5'>
-                <div className='flex items-center justify-between text-muted-foreground font-medium text-[11px]'>
+              <div className='space-y-1.5 rounded-lg border bg-muted/40 p-3'>
+                <div className='flex items-center justify-between text-sm font-medium text-muted-foreground'>
                   <span>Customer Destination Account:</span>
-                  <span className='font-bold text-foreground'>{returnData.bank_name}</span>
+                  <span className='font-bold text-foreground'>
+                    {returnData.bank_name}
+                  </span>
                 </div>
-                <div className='flex items-center justify-between font-mono font-bold text-xs'>
+                <div className='flex items-center justify-between font-mono text-xs font-bold'>
                   <span>{returnData.bank_account}</span>
-                  <span className='text-muted-foreground font-sans uppercase font-medium text-[11px]'>
+                  <span className='font-sans text-sm font-medium text-muted-foreground uppercase'>
                     {returnData.bank_account_name}
                   </span>
                 </div>
@@ -565,7 +594,9 @@ export function ReturnsTab({ orderUUID, order }: ReturnsTabProps) {
                     variant='ghost'
                     size='sm'
                     className='h-5 px-1.5 text-[10px] text-emerald-600 hover:text-emerald-700'
-                    onClick={() => setRefundAmount(remainingRefundable.toString())}
+                    onClick={() =>
+                      setRefundAmount(remainingRefundable.toString())
+                    }
                   >
                     100% Full ({formatCurrency(remainingRefundable)})
                   </Button>
@@ -593,7 +624,9 @@ export function ReturnsTab({ orderUUID, order }: ReturnsTabProps) {
             </div>
 
             <div className='space-y-1'>
-              <Label htmlFor='accounting-note'>Accounting Note (Optional)</Label>
+              <Label htmlFor='accounting-note'>
+                Accounting Note (Optional)
+              </Label>
               <Textarea
                 id='accounting-note'
                 value={accountingNote}
@@ -616,7 +649,9 @@ export function ReturnsTab({ orderUUID, order }: ReturnsTabProps) {
               onClick={handleProcessRefund}
               disabled={refundMutation.isPending}
             >
-              {refundMutation.isPending ? 'Processing Refund...' : 'Confirm Refund Payout'}
+              {refundMutation.isPending
+                ? 'Processing Refund...'
+                : 'Confirm Refund Payout'}
             </Button>
           </DialogFooter>
         </DialogContent>

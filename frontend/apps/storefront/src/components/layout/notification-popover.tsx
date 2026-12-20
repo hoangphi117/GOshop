@@ -15,7 +15,6 @@ import {
   RotateCcw,
   MessageSquare,
   Tag,
-  Sparkles,
   Info,
   X,
   ExternalLink,
@@ -229,7 +228,7 @@ export function NotificationPopover({
       <button
         type="button"
         onClick={() => setIsOpen(!isOpen)}
-        className={`relative w-9 h-9 rounded-full flex items-center justify-center transition-all cursor-pointer ${
+        className={`relative w-10 h-10 rounded-full flex items-center justify-center transition-colors cursor-pointer ${
           isTransparent
             ? "text-white/90 hover:text-white hover:bg-white/15"
             : "text-white hover:text-[#007D9C] hover:bg-[#E6F7FB]"
@@ -237,9 +236,9 @@ export function NotificationPopover({
         aria-label={`Notifications (${unreadCount} unread)`}
         title="Notifications"
       >
-        <Bell className="w-5 h-5" />
+        <Bell className="w-6 h-6" aria-hidden="true" />
         {unreadCount > 0 && (
-          <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 bg-[#F26522] text-white text-[10px] font-bold rounded-full flex items-center justify-center shadow-xs animate-in zoom-in-50 duration-200">
+          <span className="absolute -top-0.5 -right-0.5 min-w-[19px] h-[19px] px-1 bg-[#F26522] text-white text-[10px] font-bold rounded-full flex items-center justify-center shadow-xs animate-in zoom-in-50 duration-200">
             {unreadCount > 99 ? "99+" : unreadCount}
           </span>
         )}
@@ -266,7 +265,7 @@ export function NotificationPopover({
                   type="button"
                   onClick={() => markAllAsRead()}
                   disabled={isMarkingAllRead}
-                  className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#007D9C] hover:text-[#005F73] px-2 py-1 rounded-lg hover:bg-white transition-colors cursor-pointer"
+                  className="inline-flex items-center gap-1 text-sm font-semibold text-[#007D9C] hover:text-[#005F73] px-2 py-1 rounded-lg hover:bg-white transition-colors cursor-pointer"
                   title="Mark all as read"
                 >
                   <CheckCheck className="w-3.5 h-3.5" />
@@ -325,7 +324,7 @@ export function NotificationPopover({
                 <p className="text-xs font-semibold text-slate-700 font-heading">
                   No notifications yet
                 </p>
-                <p className="text-[11px] text-slate-400 mt-0.5 font-body">
+                <p className="text-sm text-slate-400 mt-0.5 font-body">
                   You&apos;ll be notified here about order updates and drop
                   releases.
                 </p>
@@ -334,7 +333,15 @@ export function NotificationPopover({
               filteredNotifications.map((item) => (
                 <div
                   key={item.uuid}
+                  role="button"
+                  tabIndex={0}
                   onClick={() => handleNotificationClick(item)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      handleNotificationClick(item);
+                    }
+                  }}
                   className={`group p-3.5 flex items-start gap-3 transition-colors cursor-pointer ${
                     item.is_read
                       ? "hover:bg-slate-50 bg-white"
@@ -359,7 +366,7 @@ export function NotificationPopover({
                         <span className="w-2 h-2 rounded-full bg-[#F26522] shrink-0 mt-1" />
                       )}
                     </div>
-                    <p className="text-[11px] text-slate-600 font-body mt-0.5 line-clamp-2 leading-relaxed">
+                    <p className="text-sm text-slate-600 font-body mt-0.5 line-clamp-2 leading-relaxed">
                       {item.body}
                     </p>
                     <div className="flex items-center justify-between mt-2 text-[10px] text-slate-400 font-body">

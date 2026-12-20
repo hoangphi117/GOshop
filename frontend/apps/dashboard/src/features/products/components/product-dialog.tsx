@@ -510,13 +510,13 @@ export function ProductDialog({ open, onOpenChange, product }: ProductDialogProp
                         {/* Variant Attributes (Key/Value) */}
                         <div className='space-y-1.5 pt-1'>
                           <div className='flex items-center justify-between'>
-                            <span className='text-[11px] font-medium text-muted-foreground'>
+                            <span className='text-sm font-medium text-muted-foreground'>
                               Attributes (Options)
                             </span>
                             <button
                               type='button'
                               onClick={() => handleAddAttribute(draft.id)}
-                              className='text-[11px] text-primary hover:underline flex items-center gap-0.5'
+                              className='text-sm text-primary hover:underline flex items-center gap-0.5'
                             >
                               <Plus className='h-3 w-3' /> Add Option
                             </button>

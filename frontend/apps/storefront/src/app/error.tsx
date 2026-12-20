@@ -58,14 +58,14 @@ export default function GlobalError({
                   fontFamily: 'var(--font-heading, "Rubik", sans-serif)',
                 }}
               >
-                Something Went Wrong
+                Page Failed to Load
               </h1>
               <p className="text-xs text-[#3E484D] leading-relaxed">
-                An unexpected error occurred while loading this page. Our
-                technical team has been notified.
+                This page could not load right now. Try reloading, or return
+                home if the issue persists.
               </p>
               {error?.digest && (
-                <p className="text-[11px] font-mono text-[#6F797E] bg-[#F8FAFC] p-1.5 rounded border border-[#E2E8F0]">
+                <p className="text-sm font-mono text-[#6F797E] bg-[#F8FAFC] p-1.5 rounded border border-[#E2E8F0]">
                   Error Digest: {error.digest}
                 </p>
               )}

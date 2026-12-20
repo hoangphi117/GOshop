@@ -335,14 +335,7 @@ export default function MyReviewsPage() {
   };
 
   if (!mounted) {
-    return (
-      <div
-        className="p-8 rounded-md bg-white border border-[#E2E8F0] shadow-sm flex items-center justify-center min-h-[300px]"
-        style={{ fontFamily: 'var(--font-body, "Nunito Sans", sans-serif)' }}
-      >
-        <Loader2 className="w-8 h-8 text-[#007D9C] animate-spin" />
-      </div>
-    );
+    return <div className="min-h-[300px]" />;
   }
 
   return (
@@ -450,7 +443,7 @@ export default function MyReviewsPage() {
         >
           <span>To Review</span>
           {unreviewedPendingItems.length > 0 && (
-            <span className="bg-[#F26522] text-white text-[11px] px-2 py-0.5 rounded-md font-bold">
+            <span className="bg-[#F26522] text-white text-sm px-2 py-0.5 rounded-md font-bold">
               {unreviewedPendingItems.length}
             </span>
           )}
@@ -787,10 +780,7 @@ export default function MyReviewsPage() {
       {/* Edit Review Modal */}
       {editingReview && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
-          <div
-            className="relative w-full max-w-lg bg-white rounded-md shadow-2xl border border-[#E2E8F0] overflow-hidden"
-            onClick={(e) => e.stopPropagation()}
-          >
+          <div className="relative w-full max-w-lg bg-white rounded-md shadow-2xl border border-[#E2E8F0] overflow-hidden">
             <div className="p-5 border-b border-[#E2E8F0] flex items-center justify-between bg-[#F8FAFC]">
               <div className="flex items-center gap-3">
                 <div className="w-10 h-10 rounded-md bg-[#E0F7FC] text-[#007D9C] flex items-center justify-center shadow-xs">
@@ -855,11 +845,15 @@ export default function MyReviewsPage() {
               </div>
 
               <div className="space-y-1.5">
-                <label className="text-xs font-bold text-[#0F172A] block">
+                <label
+                  htmlFor="edit-review-headline"
+                  className="text-xs font-bold text-[#0F172A] block"
+                >
                   Review Headline{" "}
                   <span className="text-[#64748B] font-normal">(Optional)</span>
                 </label>
                 <input
+                  id="edit-review-headline"
                   type="text"
                   maxLength={200}
                   value={editTitle}
@@ -871,17 +865,21 @@ export default function MyReviewsPage() {
 
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between text-xs">
-                  <label className="font-bold text-[#0F172A]">
+                  <label
+                    htmlFor="edit-review-details"
+                    className="font-bold text-[#0F172A]"
+                  >
                     Review Details{" "}
                     <span className="text-[#64748B] font-normal">
                       (Optional)
                     </span>
                   </label>
-                  <span className="text-[11px] text-[#64748B] font-mono">
+                  <span className="text-sm text-[#64748B] font-mono">
                     {editComment.length}/2000
                   </span>
                 </div>
                 <textarea
+                  id="edit-review-details"
                   rows={4}
                   maxLength={2000}
                   value={editComment}
@@ -926,10 +924,7 @@ export default function MyReviewsPage() {
       {/* Delete Confirmation Modal */}
       {deletingReview && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
-          <div
-            className="relative w-full max-w-md bg-white rounded-md shadow-2xl border border-[#E2E8F0] p-6 space-y-4"
-            onClick={(e) => e.stopPropagation()}
-          >
+          <div className="relative w-full max-w-md bg-white rounded-md shadow-2xl border border-[#E2E8F0] p-6 space-y-4">
             <div className="w-12 h-12 rounded-md bg-rose-50 border border-rose-200 text-rose-600 flex items-center justify-center mx-auto shadow-xs">
               <AlertTriangle className="w-6 h-6" />
             </div>
@@ -987,10 +982,17 @@ export default function MyReviewsPage() {
       {/* Media Lightbox Modal */}
       {previewMediaUrl && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-xs"
-          onClick={() => setPreviewMediaUrl(null)}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Expanded photo preview"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4"
         >
-          <div className="relative max-w-3xl max-h-[85vh]">
+          <div
+            aria-hidden="true"
+            onClick={() => setPreviewMediaUrl(null)}
+            className="fixed inset-0 bg-black/80 backdrop-blur-xs"
+          />
+          <div className="relative z-10 max-w-3xl max-h-[85vh]">
             <img
               src={previewMediaUrl}
               alt="Expanded photo preview"
@@ -998,6 +1000,7 @@ export default function MyReviewsPage() {
             />
             <button
               type="button"
+              aria-label="Close photo preview"
               onClick={() => setPreviewMediaUrl(null)}
               className="absolute top-3 right-3 w-8 h-8 rounded-full bg-black/60 text-white flex items-center justify-center hover:bg-black/80 transition-colors cursor-pointer"
             >

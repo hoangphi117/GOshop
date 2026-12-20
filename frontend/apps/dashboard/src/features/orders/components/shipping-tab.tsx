@@ -168,7 +168,7 @@ export function ShippingTab({ order }: ShippingTabProps) {
           <div className='grid grid-cols-1 gap-3 text-xs sm:grid-cols-3'>
             {order.expected_delivery && (
               <div className='space-y-1 rounded-md border bg-muted/20 p-2.5'>
-                <div className='flex items-center gap-1.5 text-[11px] font-semibold text-muted-foreground uppercase'>
+                <div className='flex items-center gap-1.5 text-sm font-semibold text-muted-foreground uppercase'>
                   <Calendar className='size-3' /> Expected Delivery
                 </div>
                 <p className='font-medium text-foreground'>
@@ -177,7 +177,7 @@ export function ShippingTab({ order }: ShippingTabProps) {
               </div>
             )}
             <div className='space-y-1 rounded-md border bg-muted/20 p-2.5'>
-              <div className='flex items-center gap-1.5 text-[11px] font-semibold text-muted-foreground uppercase'>
+              <div className='flex items-center gap-1.5 text-sm font-semibold text-muted-foreground uppercase'>
                 <Truck className='size-3' /> Delivery Carrier
               </div>
               <p className='font-medium text-foreground capitalize'>
@@ -185,7 +185,7 @@ export function ShippingTab({ order }: ShippingTabProps) {
               </p>
             </div>
             <div className='space-y-1 rounded-md border bg-muted/20 p-2.5'>
-              <div className='flex items-center gap-1.5 text-[11px] font-semibold text-muted-foreground uppercase'>
+              <div className='flex items-center gap-1.5 text-sm font-semibold text-muted-foreground uppercase'>
                 <Package className='size-3' /> Shipping Status
               </div>
               <p className='font-medium text-foreground capitalize'>
@@ -244,7 +244,7 @@ export function ShippingTab({ order }: ShippingTabProps) {
           <AlertTriangle className='size-5 shrink-0' />
           <div>
             <span className='font-semibold'>Shipping Dispatch Unavailable</span>
-            <p className='pt-0.5 text-[11px] text-muted-foreground'>
+            <p className='pt-0.5 text-sm text-muted-foreground'>
               This order has been {order.status.toLowerCase()}. Creating a new
               delivery shipment is not allowed.
             </p>

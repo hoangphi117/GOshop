@@ -104,7 +104,7 @@ export default function ProfilePage() {
           <h1 className="text-xl font-bold text-[#0F172A] tracking-tight font-heading">
             Personal Information
           </h1>
-          <p className="text-xs text-slate-500 mt-1">
+          <p className="text-sm text-slate-500 mt-1">
             Manage your personal identity, contact details, and account
             preferences.
           </p>
@@ -129,11 +129,15 @@ export default function ProfilePage() {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
             {/* Full Name */}
             <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-slate-700">
+              <label
+                htmlFor="profile-full-name"
+                className="text-xs font-semibold text-slate-700"
+              >
                 Full Name
               </label>
               <div className="relative">
                 <input
+                  id="profile-full-name"
                   type="text"
                   required
                   value={fullName}
@@ -147,11 +151,15 @@ export default function ProfilePage() {
 
             {/* Phone Number */}
             <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-slate-700">
+              <label
+                htmlFor="profile-phone"
+                className="text-xs font-semibold text-slate-700"
+              >
                 Phone Number
               </label>
               <div className="relative">
                 <input
+                  id="profile-phone"
                   type="tel"
                   value={phone}
                   onChange={(e) => setPhone(e.target.value)}
@@ -165,9 +173,6 @@ export default function ProfilePage() {
 
           {/* Email Address (Read-only) */}
           <div className="space-y-1.5">
-            <label className="text-xs font-semibold text-slate-700">
-              Email Address (Primary Account Identity)
-            </label>
             <div className="relative">
               <input
                 type="email"
@@ -180,7 +185,7 @@ export default function ProfilePage() {
                 <CheckCircle2 className="w-3.5 h-3.5" /> Verified
               </span>
             </div>
-            <p className="text-[11px] text-slate-400">
+            <p className="text-sm text-slate-400">
               Email address is linked to your authentication provider and cannot
               be changed directly.
             </p>

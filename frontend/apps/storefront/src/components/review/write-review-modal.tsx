@@ -224,10 +224,7 @@ export function WriteReviewModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-fade-in">
-      <div
-        className="w-full max-w-xl max-h-[90vh] bg-white rounded-md shadow-xl border border-[#E2E8F0] flex flex-col overflow-hidden"
-        onClick={(e) => e.stopPropagation()}
-      >
+      <div className="w-full max-w-xl max-h-[90vh] bg-white rounded-md shadow-xl border border-[#E2E8F0] flex flex-col overflow-hidden">
         {/* Header */}
         <div className="px-5 py-4 border-b border-[#E2E8F0] flex items-center justify-between bg-[#F8FAFC]">
           <div className="flex items-center gap-3 min-w-0">
@@ -327,11 +324,12 @@ export function WriteReviewModal({
 
           {/* Title */}
           <div className="space-y-1.5">
-            <label className="text-xs font-bold text-[#0F172A]">
+            <label htmlFor="write-review-title" className="text-xs font-bold text-[#0F172A]">
               Review Title{" "}
               <span className="text-[#64748B] font-normal">(Optional)</span>
             </label>
             <input
+              id="write-review-title"
               type="text"
               value={title}
               onChange={(e) => setTitle(e.target.value)}
@@ -344,7 +342,7 @@ export function WriteReviewModal({
           {/* Comment */}
           <div className="space-y-1.5">
             <div className="flex items-center justify-between">
-              <label className="text-xs font-bold text-[#0F172A]">
+              <label htmlFor="write-review-comment" className="text-xs font-bold text-[#0F172A]">
                 Review Experience{" "}
                 <span className="text-[#64748B] font-normal">(Optional)</span>
               </label>
@@ -353,6 +351,7 @@ export function WriteReviewModal({
               </span>
             </div>
             <textarea
+              id="write-review-comment"
               value={comment}
               onChange={(e) => setComment(e.target.value)}
               maxLength={2000}
@@ -366,7 +365,7 @@ export function WriteReviewModal({
           <div className="space-y-2">
             <div className="flex items-center justify-between text-xs">
               <span className="font-bold text-[#0F172A]">Photos & Video</span>
-              <span className="text-[#64748B] text-[11px]">
+              <span className="text-[#64748B] text-sm">
                 Max 5 images, 1 video (20MB max)
               </span>
             </div>

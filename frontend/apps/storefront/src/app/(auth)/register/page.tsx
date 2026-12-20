@@ -190,7 +190,7 @@ export default function RegisterPage() {
       const message =
         err instanceof Error
           ? err.message
-          : "An error occurred while sending verification code.";
+          : "Could not send the verification code. Check your connection and try again.";
       setGeneralError(message);
     } finally {
       setLoading(false);
@@ -326,7 +326,7 @@ export default function RegisterPage() {
       const message =
         err instanceof Error
           ? err.message
-          : "An error occurred during verification.";
+          : "Could not verify the code. Check your connection and try again.";
       setGeneralError(message);
     } finally {
       setLoading(false);

@@ -254,7 +254,7 @@ export function NotificationsTable({
                           </p>
                           <ExternalLink className='size-3 opacity-0 transition-opacity group-hover:opacity-100 text-primary' />
                         </div>
-                        <p className='line-clamp-1 text-[11px] text-muted-foreground'>
+                        <p className='line-clamp-1 text-sm text-muted-foreground'>
                           {item.body}
                         </p>
                       </div>

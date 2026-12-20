@@ -64,9 +64,7 @@ export default function NotificationsPage() {
   const filteredNotifications = notifications.filter((item) => {
     if (activeTab === "UNREAD") return !item.is_read;
     if (activeTab === "SECURITY")
-      return (
-        item.type === "security_alert" || item.type.includes("security")
-      );
+      return item.type === "security_alert" || item.type.includes("security");
     if (activeTab === "ORDERS")
       return (
         item.type.includes("order") ||
@@ -97,12 +95,12 @@ export default function NotificationsPage() {
     setCurrentPage(1);
   }, [activeTab]);
 
-  // Clean brand-oriented semantic metadata for notification types
+  // Clean brand-oriented semantic metadata for notification types (no bg, black border, rounded-md)
   const getNotificationBadge = (type: string) => {
     if (type === "security_alert" || type.includes("security")) {
       return {
         label: "Account Security",
-        badgeClass: "bg-[#FEF2F2] text-[#DC2626] border border-[#FECACA]",
+        badgeClass: "text-[#DC2626] border border-black",
         borderIndicator: "border-l-[#DC2626]",
         dotClass: "bg-[#DC2626]",
       };
@@ -110,7 +108,7 @@ export default function NotificationsPage() {
     if (type.includes("return")) {
       return {
         label: "Return & Refund",
-        badgeClass: "bg-[#E6F7FB] text-[#007D9C] border border-[#00ADD8]/30",
+        badgeClass: "text-white bg-[#007D9C]",
         borderIndicator: "border-l-[#007D9C]",
         dotClass: "bg-[#007D9C]",
       };
@@ -122,7 +120,7 @@ export default function NotificationsPage() {
     ) {
       return {
         label: "Order & Shipping",
-        badgeClass: "bg-[#E6F7FB] text-[#007D9C] border border-[#00ADD8]/30",
+        badgeClass: "text-white bg-[#007D9C]",
         borderIndicator: "border-l-[#007D9C]",
         dotClass: "bg-[#007D9C]",
       };
@@ -135,7 +133,7 @@ export default function NotificationsPage() {
     ) {
       return {
         label: "Hardware Drop & Promo",
-        badgeClass: "bg-[#FFF7ED] text-[#F26522] border border-[#F26522]/30",
+        badgeClass: "text-white bg-[#007D9C]",
         borderIndicator: "border-l-[#F26522]",
         dotClass: "bg-[#F26522]",
       };
@@ -143,14 +141,14 @@ export default function NotificationsPage() {
     if (type.includes("review")) {
       return {
         label: "Product Review",
-        badgeClass: "bg-[#FFFBEB] text-[#D97706] border border-[#FDE68A]",
+        badgeClass: "text-white bg-[#007D9C]",
         borderIndicator: "border-l-[#D97706]",
         dotClass: "bg-[#D97706]",
       };
     }
     return {
       label: "System Notification",
-      badgeClass: "bg-slate-100 text-slate-700 border border-[#E2E8F0]",
+      badgeClass: "text-white bg-[#007D9C]",
       borderIndicator: "border-l-slate-400",
       dotClass: "bg-slate-400",
     };
@@ -224,11 +222,7 @@ export default function NotificationsPage() {
   };
 
   if (!mounted) {
-    return (
-      <div className="p-10 rounded-md bg-white border border-[#E2E8F0] flex items-center justify-center min-h-[360px]">
-        <div className="w-8 h-8 rounded-md border-2 border-[#007D9C] border-t-transparent animate-spin" />
-      </div>
-    );
+    return <div className="min-h-[360px]" />;
   }
 
   const tabs: { id: FilterTab; label: string; count: number }[] = [
@@ -264,9 +258,9 @@ export default function NotificationsPage() {
   ];
 
   return (
-    <div className="space-y-6 font-body">
+    <div className="space-y-3 font-body">
       {/* 1. Page Header Card */}
-      <div className="bg-white border border-[#E2E8F0] rounded-md p-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-3">
             <h1 className="font-bold text-2xl text-[#0F172A] tracking-tight font-heading">
@@ -279,7 +273,8 @@ export default function NotificationsPage() {
             )}
           </div>
           <p className="text-sm text-[#64748B] mt-1">
-            Stay updated on order shipments, account security alerts, and promotional announcements.
+            Stay updated on order shipments, account security alerts, and
+            promotional announcements.
           </p>
         </div>
 
@@ -368,18 +363,20 @@ export default function NotificationsPage() {
 
             const hasAction = Boolean(
               item.data?.url ||
-                item.type === "security_alert" ||
-                item.type.includes("security") ||
-                item.type.includes("order") ||
-                item.type.includes("shipping") ||
-                item.type.includes("review"),
+              item.type === "security_alert" ||
+              item.type.includes("security") ||
+              item.type.includes("order") ||
+              item.type.includes("shipping") ||
+              item.type.includes("review"),
             );
 
             return (
               <div
                 key={item.uuid}
                 className={`bg-white border border-[#E2E8F0] rounded-md p-5 relative overflow-hidden ${
-                  isUnread ? `border-l-4 ${badgeInfo.borderIndicator}` : "bg-[#F8FAFC]/60"
+                  isUnread
+                    ? `border-l-4 ${badgeInfo.borderIndicator}`
+                    : "bg-[#F8FAFC]/60"
                 }`}
               >
                 <div className="flex flex-col space-y-2">
@@ -387,7 +384,7 @@ export default function NotificationsPage() {
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                     <div className="flex items-center gap-2 flex-wrap">
                       <span
-                        className={`px-2 py-0.5 rounded-md text-[11px] font-bold font-heading ${badgeInfo.badgeClass}`}
+                        className={`px-2 py-0.5 rounded-md text-sm font-bold font-heading ${badgeInfo.badgeClass}`}
                       >
                         {badgeInfo.label}
                       </span>
@@ -409,7 +406,7 @@ export default function NotificationsPage() {
                     </div>
 
                     <span
-                      className="text-[11px] text-[#64748B] font-mono shrink-0"
+                      className="text-sm text-[#64748B] font-mono shrink-0"
                       title={formatDateTime(item.created_at)}
                     >
                       {formatDistanceToNow(item.created_at)}
@@ -479,8 +476,10 @@ export default function NotificationsPage() {
           {totalPages > 1 && (
             <div className="p-4 bg-white border border-[#E2E8F0] rounded-md flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs mt-4">
               <span className="text-[#64748B] font-medium text-center sm:text-left">
-                Showing page <strong className="text-[#0F172A]">{currentPage}</strong> of{" "}
-                <strong className="text-[#0F172A]">{totalPages}</strong> ({totalRecords} total items)
+                Showing page{" "}
+                <strong className="text-[#0F172A]">{currentPage}</strong> of{" "}
+                <strong className="text-[#0F172A]">{totalPages}</strong> (
+                {totalRecords} total items)
               </span>
 
               <div className="flex items-center justify-center gap-1 font-heading">
@@ -542,7 +541,9 @@ export default function NotificationsPage() {
                 <button
                   type="button"
                   disabled={currentPage >= totalPages}
-                  onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+                  onClick={() =>
+                    setCurrentPage((p) => Math.min(totalPages, p + 1))
+                  }
                   className="w-8 h-8 rounded-md border border-[#E2E8F0] bg-white hover:bg-[#F8FAFC] disabled:opacity-40 disabled:cursor-not-allowed text-slate-700 font-bold flex items-center justify-center cursor-pointer"
                   title="Next Page"
                 >
