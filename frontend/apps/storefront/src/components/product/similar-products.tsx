@@ -43,7 +43,7 @@ export function SimilarProducts({ productUuid }: { productUuid: string }) {
         <h2 className="text-lg sm:text-xl font-bold text-[#0F172A] tracking-tight">
           You may also like
         </h2>
-        <p className="text-xs text-[#64748B]">
+        <p className="text-xs text-[#475569]">
           Similar products other shoppers compared with this one.
         </p>
       </div>
