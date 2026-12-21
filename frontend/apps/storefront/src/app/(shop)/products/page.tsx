@@ -305,20 +305,6 @@ export default async function ProductsPage({
                   </div>
 
                   <div className="space-y-1">
-                    <Link
-                      href={buildUrl({ category: undefined, page: "1" })}
-                      className={`flex items-center justify-between px-3 py-2 rounded-xs text-xs font-bold font-heading ${
-                        !currentCategory
-                          ? "bg-[#007D9C] text-white"
-                          : "text-slate-700 hover:bg-[#F0F9FB] hover:text-[#007D9C]"
-                      }`}
-                    >
-                      <span>All Categories</span>
-                      {!currentCategory && (
-                        <Check className="w-3.5 h-3.5 text-white" />
-                      )}
-                    </Link>
-
                     {categories.map((cat) => {
                       const isDirectActive =
                         currentCategory.toLowerCase() ===
@@ -582,6 +568,7 @@ export default async function ProductsPage({
                   <div className="space-y-1">
                     {[
                       { label: "Default Order", val: "" },
+                      { label: "Best Sellers", val: "sales_desc" },
                       { label: "Top Customer Rated", val: "rating_desc" },
                       { label: "Newest Arrivals", val: "newest" },
                       { label: "Price: Low to High", val: "price_asc" },
@@ -800,8 +787,10 @@ export default async function ProductsPage({
                   >
                     <span>
                       Sort:{" "}
-                      {currentSort === "rating_desc"
-                        ? "Top Rated"
+                      {currentSort === "sales_desc"
+                        ? "Best Sellers"
+                        : currentSort === "rating_desc"
+                          ? "Top Rated"
                         : currentSort === "price_asc"
                           ? "Price Low-High"
                           : currentSort === "price_desc"

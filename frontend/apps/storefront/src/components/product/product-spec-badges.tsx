@@ -264,7 +264,7 @@ export function ProductSpecBadges({
           return (
             <div
               key={item.key}
-              className="flex items-center gap-1 min-w-0 text-sm leading-[15px] font-medium text-[#525252]"
+              className="flex items-center gap-1 min-w-0 text-[11px] leading-[15px] font-medium text-[#525252]"
             >
               <IconComponent className="w-3 h-3 text-[#737373] shrink-0" />
               <span className="truncate">{item.value}</span>

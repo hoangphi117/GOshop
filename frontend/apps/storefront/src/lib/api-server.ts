@@ -303,6 +303,9 @@ export async function getProducts(params?: {
       } else if (sortVal === 'rating_desc' || sortVal === 'top_rated') {
         query.set('order_by', 'product_avg_rating')
         query.set('sort', 'desc')
+      } else if (sortVal === 'sales_desc' || sortVal === 'best_sellers') {
+        query.set('order_by', 'product_sales_count')
+        query.set('sort', 'desc')
       } else if (sortVal === 'rating_asc') {
         query.set('order_by', 'product_avg_rating')
         query.set('sort', 'asc')

@@ -11,6 +11,7 @@ interface LoadMoreCategoriesProps {
   remainingCategories: Category[];
   startIndex: number;
   categoryPerks: string[];
+  firstCategorySlug?: string;
 }
 
 interface CategoryShelf {
@@ -22,6 +23,7 @@ export function LoadMoreCategories({
   remainingCategories,
   startIndex,
   categoryPerks,
+  firstCategorySlug,
 }: LoadMoreCategoriesProps) {
   const [shelves, setShelves] = useState<CategoryShelf[]>([]);
   const [isLoading, setIsLoading] = useState(false);
@@ -95,7 +97,11 @@ export function LoadMoreCategories({
           </button>
         ) : (
           <Link
-            href="/products"
+            href={
+              firstCategorySlug
+                ? `/products?category=${encodeURIComponent(firstCategorySlug)}`
+                : "/products"
+            }
             className="inline-flex items-center justify-center gap-2 w-md px-8 py-2.5 rounded-sm border  border-[#007D9C] bg-white  text-[#007D9C]  text-sm font-medium uppercase tracking-wide font-heading transition-colors"
           >
             <span>Browse All Products</span>

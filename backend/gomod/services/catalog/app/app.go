@@ -128,7 +128,8 @@ func New(cfg *config.Config) (*App, error) {
 
 	// Consume review rating updates and order.created / order.cancelled events for flash-sale sold_count ledger.
 	ratingConsumer := ratingconsumer.NewRatingConsumer(catalogQuerier, cacheRedisService)
-	flashSaleOrderConsumer := ratingconsumer.NewFlashSaleOrderConsumer(flashSaleSvc)
+	productSalesTracker := ratingconsumer.NewProductSalesTracker(dbPool, cacheRedisService)
+	flashSaleOrderConsumer := ratingconsumer.NewFlashSaleOrderConsumer(flashSaleSvc).WithProductSalesTracker(productSalesTracker)
 	if rmq, err := kafka.NewKafkaBroker(utils.GetEnv("KAFKA_BROKERS", ""), utils.NewLoggerWithPath("catalog", "catalog_kafka.log", "info")); err == nil {
 		go func() {
 			if err := rmq.Consume(context.Background(), events.QueueReviewRatingUpdated, ratingConsumer.HandleEvent); err != nil {

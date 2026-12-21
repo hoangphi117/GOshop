@@ -258,14 +258,6 @@ export function Footer() {
               <ul className="space-y-2 text-xs text-[#B0CDD9]">
                 <li>
                   <Link
-                    href="/products"
-                    className="hover:text-white transition-colors"
-                  >
-                    All Products
-                  </Link>
-                </li>
-                <li>
-                  <Link
                     href="/#deals"
                     className="hover:text-[#FF8A50] transition-colors inline-flex items-center gap-1 font-semibold text-[#F26522]"
                   >

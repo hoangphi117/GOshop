@@ -311,14 +311,20 @@ export function Navbar({ recentSearches = [] }: { recentSearches?: string[] }) {
   const activeCategory = navCategories[safeActiveIdx];
 
   const quickNavLinks = [
-    { label: "All Products", href: "/products", highlight: false },
     { label: "Flash Deals", href: "/#deals", highlight: true },
+    { label: "For You", href: "/recommendations", highlight: false },
     {
       label: "Best Sellers",
       href: "/products?sort=sales_desc",
       highlight: false,
     },
+    {
+      label: "Top Rated",
+      href: "/products?sort=rating_desc",
+      highlight: false,
+    },
     { label: "New Arrivals", href: "/products?sort=newest", highlight: false },
+    { label: "FAQ", href: "/faq", highlight: false },
     { label: "About", href: "/about", highlight: false },
     { label: "Contact", href: "/contact", highlight: false },
   ];
@@ -756,13 +762,6 @@ export function Navbar({ recentSearches = [] }: { recentSearches?: string[] }) {
 
                   <div className="pt-4 mt-4 border-t border-[#F0F0F0] flex items-center justify-between text-xs text-[#737373]">
                     <span>Showing all {navCategories.length} categories</span>
-                    <Link
-                      href="/products"
-                      onClick={() => setMegaMenuOpen(false)}
-                      className="font-semibold text-[#007D9C] hover:underline"
-                    >
-                      Browse full catalog
-                    </Link>
                   </div>
                 </div>
               </div>
