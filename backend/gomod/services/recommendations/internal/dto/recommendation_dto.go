@@ -16,9 +16,10 @@ type RecommendationItem struct {
 	CategoryUUID string  `json:"category_uuid,omitempty"`
 	CategoryName string  `json:"category_name,omitempty"`
 	ImageURL     string  `json:"image_url,omitempty"`
-	AvgRating    float64 `json:"rating"`
-	ReviewCount  int32   `json:"reviews_count"`
-	UnitsSold    int64   `json:"units_sold,omitempty"`
+	AvgRating      float64        `json:"rating"`
+	ReviewCount    int32          `json:"reviews_count"`
+	UnitsSold      int64          `json:"units_sold,omitempty"`
+	Specifications map[string]any `json:"specifications,omitempty"`
 	// Similarity is set only on vector-backed shelves (personalized, similar),
 	// so a client can explain a ranking without a second call.
 	Similarity float64 `json:"similarity,omitempty"`

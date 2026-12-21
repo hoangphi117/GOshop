@@ -5,7 +5,12 @@ import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { Search, X, Loader2, Tag, ArrowRight, History } from "lucide-react";
 import { ProductSuggestion } from "@/lib/api-server";
-import { API_BASE_URL, API_KEY, MEILISEARCH_URL, MEILISEARCH_SEARCH_KEY } from "@/lib/api";
+import {
+  API_BASE_URL,
+  API_KEY,
+  MEILISEARCH_URL,
+  MEILISEARCH_SEARCH_KEY,
+} from "@/lib/api";
 import { formatCurrency } from "@/lib/format";
 
 import { getImageUrl } from "@/lib/utils";
@@ -71,13 +76,17 @@ export function SearchAutocomplete({
   }, [recentSearches]);
 
   const visibleRecents = query.trim() ? [] : recents;
-  const rowCount = visibleRecents.length + (query.trim() ? suggestions.length : 0);
+  const rowCount =
+    visibleRecents.length + (query.trim() ? suggestions.length : 0);
 
   const addRecent = (keyword: string) => {
     const q = keyword.trim();
     if (q.length < 2) return;
     setRecents((prev) =>
-      [q, ...prev.filter((item) => item.toLowerCase() !== q.toLowerCase())].slice(0, 10)
+      [
+        q,
+        ...prev.filter((item) => item.toLowerCase() !== q.toLowerCase()),
+      ].slice(0, 10),
     );
   };
 
@@ -90,7 +99,7 @@ export function SearchAutocomplete({
           method: "DELETE",
           credentials: "include",
           headers: API_KEY ? { "X-API-KEY": API_KEY } : undefined,
-        }
+        },
       );
     } catch {
       // The local list is already correct; the server catches up on next load.
@@ -154,7 +163,12 @@ export function SearchAutocomplete({
             if (meiliRes.ok) {
               const meiliJson = await meiliRes.json();
               const hits: ProductSuggestion[] = (meiliJson?.hits || []).map(
-                (hit: { id?: string; product_uuid?: string; product_id?: number | string; [key: string]: unknown }) => ({
+                (hit: {
+                  id?: string;
+                  product_uuid?: string;
+                  product_id?: number | string;
+                  [key: string]: unknown;
+                }) => ({
                   uuid: hit.id || hit.product_uuid || String(hit.product_id),
                   name: hit.product_name as string,
                   slug: hit.product_slug as string,
@@ -167,7 +181,10 @@ export function SearchAutocomplete({
               return;
             }
           } catch (e) {
-            console.warn("Direct Meilisearch search failed, falling back to backend API:", e);
+            console.warn(
+              "Direct Meilisearch search failed, falling back to backend API:",
+              e,
+            );
           }
         }
 
@@ -313,7 +330,8 @@ export function SearchAutocomplete({
                 setIsOpen(true);
               }}
               onFocus={() => {
-                if (query.trim().length > 0 || visibleRecents.length > 0) setIsOpen(true);
+                if (query.trim().length > 0 || visibleRecents.length > 0)
+                  setIsOpen(true);
               }}
               onKeyDown={handleKeyDown}
               placeholder={
@@ -382,7 +400,7 @@ export function SearchAutocomplete({
         >
           {visibleRecents.length > 0 && (
             <div className="border-b border-slate-100">
-              <div className="px-3 py-1.5 bg-slate-50 border-b border-slate-100 flex items-center justify-between text-sm font-semibold text-slate-500 font-heading">
+              <div className="px-3 py-1.5 bg-slate-50 rounded-md border-b border-slate-100 flex items-center justify-between text-sm font-semibold text-slate-500 font-heading">
                 <span>Recent searches</span>
                 <button
                   type="button"
@@ -441,7 +459,9 @@ export function SearchAutocomplete({
                     onMouseEnter={() => setActiveIndex(index)}
                     onClick={() => handleSelectProduct(item.slug)}
                     className={`w-full px-3.5 py-2 flex items-center gap-3 text-left cursor-pointer transition-colors group ${
-                      activeIndex === index ? "bg-[#E6F7FB]" : "hover:bg-[#E6F7FB]"
+                      activeIndex === index
+                        ? "bg-[#E6F7FB]"
+                        : "hover:bg-[#E6F7FB]"
                     }`}
                   >
                     <div className="relative w-9 h-9 rounded-md bg-slate-100 overflow-hidden border border-slate-200/80 shrink-0">

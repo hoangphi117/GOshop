@@ -25,9 +25,10 @@ type ProductItemInfo struct {
 	ProductCategoryName string
 	ProductImageURL     string
 	ProductStatus       int32
-	ProductAvgRating    float64
-	ProductReviewCount  int32
-	ProductCreatedAt    string
+	ProductAvgRating      float64
+	ProductReviewCount    int32
+	ProductCreatedAt      string
+	ProductSpecifications map[string]any
 }
 
 type CategoryItemInfo struct {

@@ -220,8 +220,9 @@ func toItem(p catalogcontract.ProductItemInfo) recsdto.RecommendationItem {
 		CategoryUUID: p.ProductCategoryUUID,
 		CategoryName: p.ProductCategoryName,
 		ImageURL:     p.ProductImageURL,
-		AvgRating:    p.ProductAvgRating,
-		ReviewCount:  p.ProductReviewCount,
+		AvgRating:      p.ProductAvgRating,
+		ReviewCount:    p.ProductReviewCount,
+		Specifications: p.ProductSpecifications,
 	}
 }
 
@@ -284,8 +285,9 @@ type productListEnvelope struct {
 		CategoryUUID string  `json:"category_uuid"`
 		CategoryName string  `json:"category_name"`
 		ImageURL     *string `json:"image_url"`
-		AvgRating    float64 `json:"rating"`
-		ReviewCount  int32   `json:"reviews_count"`
+		AvgRating      float64        `json:"rating"`
+		ReviewCount    int32          `json:"reviews_count"`
+		Specifications map[string]any `json:"specifications"`
 	} `json:"data"`
 }
 
@@ -331,10 +333,11 @@ func (c *HTTPCatalogLister) ListTopRated(ctx context.Context, limit int) ([]cata
 			ProductSlug:         p.Slug,
 			ProductPrice:        p.Price,
 			ProductStock:        p.Stock,
-			ProductCategoryUUID: p.CategoryUUID,
-			ProductCategoryName: p.CategoryName,
-			ProductAvgRating:    p.AvgRating,
-			ProductReviewCount:  p.ReviewCount,
+			ProductCategoryUUID:   p.CategoryUUID,
+			ProductCategoryName:   p.CategoryName,
+			ProductAvgRating:      p.AvgRating,
+			ProductReviewCount:    p.ReviewCount,
+			ProductSpecifications: p.Specifications,
 		}
 		if p.Description != nil {
 			info.ProductDescription = *p.Description
@@ -392,10 +395,11 @@ func (c *HTTPCatalogLister) ListNewArrivals(ctx context.Context, limit int) ([]c
 			ProductSlug:         p.Slug,
 			ProductPrice:        p.Price,
 			ProductStock:        p.Stock,
-			ProductCategoryUUID: p.CategoryUUID,
-			ProductCategoryName: p.CategoryName,
-			ProductAvgRating:    p.AvgRating,
-			ProductReviewCount:  p.ReviewCount,
+			ProductCategoryUUID:   p.CategoryUUID,
+			ProductCategoryName:   p.CategoryName,
+			ProductAvgRating:      p.AvgRating,
+			ProductReviewCount:    p.ReviewCount,
+			ProductSpecifications: p.Specifications,
 		}
 		if p.Description != nil {
 			info.ProductDescription = *p.Description

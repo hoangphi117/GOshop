@@ -35,7 +35,7 @@ export default function RootLayout({
     >
       <body className="min-h-full flex flex-col bg-[#F8FAFC] text-[#0F172A] font-body selection:bg-emerald-100 selection:text-emerald-900">
         <NextTopLoader
-          color="#007D9C"
+          color="#F26522"
           initialPosition={0.08}
           crawlSpeed={200}
           height={3}
@@ -43,7 +43,7 @@ export default function RootLayout({
           showSpinner={false}
           easing="ease"
           speed={200}
-          shadow="0 0 10px #007D9C,0 0 5px #00ADD8"
+          shadow="0 0 10px #F26522,0 0 5px #FF8A50"
         />
         <ThemeProvider>
           <QueryProvider>
