@@ -12,19 +12,19 @@ import (
 )
 
 type ProductItemInfo struct {
-	ProductID           int32
-	ProductUUID         string
-	ProductName         string
-	ProductSlug         string
-	ProductDescription  string
-	ProductPrice        float64
-	ProductStock        int32
-	ProductSKU          string
-	ProductCategoryID   int32
-	ProductCategoryUUID string
-	ProductCategoryName string
-	ProductImageURL     string
-	ProductStatus       int32
+	ProductID             int32
+	ProductUUID           string
+	ProductName           string
+	ProductSlug           string
+	ProductDescription    string
+	ProductPrice          float64
+	ProductStock          int32
+	ProductSKU            string
+	ProductCategoryID     int32
+	ProductCategoryUUID   string
+	ProductCategoryName   string
+	ProductImageURL       string
+	ProductStatus         int32
 	ProductAvgRating      float64
 	ProductReviewCount    int32
 	ProductCreatedAt      string
