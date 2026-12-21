@@ -2,7 +2,6 @@ import React from "react";
 import type { Product } from "@/lib/api-server";
 import { ProductCard } from "./product-card";
 import { PackageOpen } from "lucide-react";
-import Link from "next/link";
 
 interface ProductGridProps {
   products: Product[];
@@ -24,15 +23,9 @@ export function ProductGrid({
         <h3 className="text-sm font-bold text-slate-900 font-heading">
           {emptyMessage}
         </h3>
-        <p className="text-xs text-slate-500 max-w-sm mt-1 mb-4 font-body">
+        <p className="text-xs text-slate-500 max-w-sm mt-1 font-body">
           Try adjusting your search criteria or explore other official departments.
         </p>
-        <Link
-          href="/products"
-          className="px-4 py-2 rounded-xs bg-[#007D9C] text-white text-xs font-bold hover:bg-[#00637C] font-heading shadow-xs"
-        >
-          View All Products
-        </Link>
       </div>
     );
   }

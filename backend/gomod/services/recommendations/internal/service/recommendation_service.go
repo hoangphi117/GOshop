@@ -210,18 +210,19 @@ func (s *recommendationService) fallbackShelf(
 // toItem flattens the catalog's transport struct into the response shape.
 func toItem(p catalogcontract.ProductItemInfo) recsdto.RecommendationItem {
 	return recsdto.RecommendationItem{
-		UUID:         p.ProductUUID,
-		Name:         p.ProductName,
-		Slug:         p.ProductSlug,
-		Description:  p.ProductDescription,
-		Price:        p.ProductPrice,
-		Stock:        p.ProductStock,
-		SKU:          p.ProductSKU,
-		CategoryUUID: p.ProductCategoryUUID,
-		CategoryName: p.ProductCategoryName,
-		ImageURL:     p.ProductImageURL,
-		AvgRating:    p.ProductAvgRating,
-		ReviewCount:  p.ProductReviewCount,
+		UUID:           p.ProductUUID,
+		Name:           p.ProductName,
+		Slug:           p.ProductSlug,
+		Description:    p.ProductDescription,
+		Price:          p.ProductPrice,
+		Stock:          p.ProductStock,
+		SKU:            p.ProductSKU,
+		CategoryUUID:   p.ProductCategoryUUID,
+		CategoryName:   p.ProductCategoryName,
+		ImageURL:       p.ProductImageURL,
+		AvgRating:      p.ProductAvgRating,
+		ReviewCount:    p.ProductReviewCount,
+		Specifications: p.ProductSpecifications,
 	}
 }
 
@@ -274,18 +275,19 @@ func NewHTTPCatalogLister(baseURL string, timeout time.Duration) (*HTTPCatalogLi
 // only the snake_case ones are stable.
 type productListEnvelope struct {
 	Data []struct {
-		UUID         string  `json:"uuid"`
-		Name         string  `json:"name"`
-		Slug         string  `json:"slug"`
-		Description  *string `json:"description"`
-		Price        float64 `json:"price"`
-		Stock        int32   `json:"stock"`
-		SKU          *string `json:"sku"`
-		CategoryUUID string  `json:"category_uuid"`
-		CategoryName string  `json:"category_name"`
-		ImageURL     *string `json:"image_url"`
-		AvgRating    float64 `json:"rating"`
-		ReviewCount  int32   `json:"reviews_count"`
+		UUID           string         `json:"uuid"`
+		Name           string         `json:"name"`
+		Slug           string         `json:"slug"`
+		Description    *string        `json:"description"`
+		Price          float64        `json:"price"`
+		Stock          int32          `json:"stock"`
+		SKU            *string        `json:"sku"`
+		CategoryUUID   string         `json:"category_uuid"`
+		CategoryName   string         `json:"category_name"`
+		ImageURL       *string        `json:"image_url"`
+		AvgRating      float64        `json:"rating"`
+		ReviewCount    int32          `json:"reviews_count"`
+		Specifications map[string]any `json:"specifications"`
 	} `json:"data"`
 }
 
@@ -326,15 +328,16 @@ func (c *HTTPCatalogLister) ListTopRated(ctx context.Context, limit int) ([]cata
 	out := make([]catalogcontract.ProductItemInfo, 0, len(env.Data))
 	for _, p := range env.Data {
 		info := catalogcontract.ProductItemInfo{
-			ProductUUID:         p.UUID,
-			ProductName:         p.Name,
-			ProductSlug:         p.Slug,
-			ProductPrice:        p.Price,
-			ProductStock:        p.Stock,
-			ProductCategoryUUID: p.CategoryUUID,
-			ProductCategoryName: p.CategoryName,
-			ProductAvgRating:    p.AvgRating,
-			ProductReviewCount:  p.ReviewCount,
+			ProductUUID:           p.UUID,
+			ProductName:           p.Name,
+			ProductSlug:           p.Slug,
+			ProductPrice:          p.Price,
+			ProductStock:          p.Stock,
+			ProductCategoryUUID:   p.CategoryUUID,
+			ProductCategoryName:   p.CategoryName,
+			ProductAvgRating:      p.AvgRating,
+			ProductReviewCount:    p.ReviewCount,
+			ProductSpecifications: p.Specifications,
 		}
 		if p.Description != nil {
 			info.ProductDescription = *p.Description
@@ -387,15 +390,16 @@ func (c *HTTPCatalogLister) ListNewArrivals(ctx context.Context, limit int) ([]c
 	out := make([]catalogcontract.ProductItemInfo, 0, len(env.Data))
 	for _, p := range env.Data {
 		info := catalogcontract.ProductItemInfo{
-			ProductUUID:         p.UUID,
-			ProductName:         p.Name,
-			ProductSlug:         p.Slug,
-			ProductPrice:        p.Price,
-			ProductStock:        p.Stock,
-			ProductCategoryUUID: p.CategoryUUID,
-			ProductCategoryName: p.CategoryName,
-			ProductAvgRating:    p.AvgRating,
-			ProductReviewCount:  p.ReviewCount,
+			ProductUUID:           p.UUID,
+			ProductName:           p.Name,
+			ProductSlug:           p.Slug,
+			ProductPrice:          p.Price,
+			ProductStock:          p.Stock,
+			ProductCategoryUUID:   p.CategoryUUID,
+			ProductCategoryName:   p.CategoryName,
+			ProductAvgRating:      p.AvgRating,
+			ProductReviewCount:    p.ReviewCount,
+			ProductSpecifications: p.Specifications,
 		}
 		if p.Description != nil {
 			info.ProductDescription = *p.Description

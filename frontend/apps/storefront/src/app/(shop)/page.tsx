@@ -8,7 +8,6 @@ import {
   getMainCategories,
   getProducts,
   getRecommendations,
-  getBestSellers,
 } from "@/lib/api-server";
 import { getImageUrl } from "@/lib/utils";
 import { HeroBanner } from "@/components/home/hero-banner";
@@ -33,7 +32,7 @@ export default async function HomePage() {
     middleBanners,
     categories,
     initialShelf,
-    bestSellersShelf,
+    bestSellersData,
     activeFlashSale,
     popupBanners,
   ] = await Promise.all([
@@ -42,7 +41,7 @@ export default async function HomePage() {
     getBanners("home_middle"),
     getMainCategories(),
     getRecommendations(12, anonId, "trending"),
-    getBestSellers(12),
+    getProducts({ sort: "sales_desc", limit: 12 }),
     getActiveFlashSale(),
     getBanners("home_popup"),
   ]);
@@ -95,7 +94,10 @@ export default async function HomePage() {
 
       {/* 5. Best Sellers shelf */}
       <RecommendationSection
-        initialShelf={bestSellersShelf}
+        initialShelf={{
+          source: "best_sellers",
+          items: bestSellersData?.products || [],
+        }}
         limit={12}
         title="Best Sellers"
         eyebrow="Shop the crowd favourites"
@@ -201,6 +203,7 @@ export default async function HomePage() {
         remainingCategories={remainingCategories}
         startIndex={visibleCategoryShelves.length}
         categoryPerks={categoryPerks}
+        firstCategorySlug={categories[0]?.slug}
       />
     </div>
   );

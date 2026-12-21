@@ -11,13 +11,20 @@ import (
 )
 
 // FlashSaleOrderConsumer keeps flash_sale_sales + flash_sale_items.sold_count
-// synchronized with order.created and order.cancelled events (idempotent by PK).
+// and optionally products.product_sales_count synchronized with order.created
+// and order.cancelled events (idempotent by PK).
 type FlashSaleOrderConsumer struct {
-	svc catalogservice.FlashSaleService
+	svc          catalogservice.FlashSaleService
+	salesTracker *ProductSalesTracker
 }
 
 func NewFlashSaleOrderConsumer(svc catalogservice.FlashSaleService) *FlashSaleOrderConsumer {
 	return &FlashSaleOrderConsumer{svc: svc}
+}
+
+func (c *FlashSaleOrderConsumer) WithProductSalesTracker(tracker *ProductSalesTracker) *FlashSaleOrderConsumer {
+	c.salesTracker = tracker
+	return c
 }
 
 func (c *FlashSaleOrderConsumer) HandleOrderEvent(headers messaging.Header, body []byte) error {
@@ -46,7 +53,7 @@ func (c *FlashSaleOrderConsumer) HandleOrderEvent(headers messaging.Header, body
 }
 
 func (c *FlashSaleOrderConsumer) HandleOrderCreated(_ messaging.Header, body []byte) error {
-	if c.svc == nil {
+	if c.svc == nil && c.salesTracker == nil {
 		return nil
 	}
 	var evt events.OrderCreatedEvent
@@ -54,11 +61,19 @@ func (c *FlashSaleOrderConsumer) HandleOrderCreated(_ messaging.Header, body []b
 		logger.Log.Warn().Err(err).Msg("Dropping malformed order.created event in flash sale consumer")
 		return nil
 	}
-	return c.svc.ApplyOrderCreated(context.Background(), evt)
+	if c.svc != nil {
+		if err := c.svc.ApplyOrderCreated(context.Background(), evt); err != nil {
+			return err
+		}
+	}
+	if c.salesTracker != nil {
+		return c.salesTracker.ApplyOrderCreated(context.Background(), evt)
+	}
+	return nil
 }
 
 func (c *FlashSaleOrderConsumer) HandleOrderCancelled(_ messaging.Header, body []byte) error {
-	if c.svc == nil {
+	if c.svc == nil && c.salesTracker == nil {
 		return nil
 	}
 	var evt events.OrderCancelledEvent
@@ -66,5 +81,13 @@ func (c *FlashSaleOrderConsumer) HandleOrderCancelled(_ messaging.Header, body [
 		logger.Log.Warn().Err(err).Msg("Dropping malformed order.cancelled event in flash sale consumer")
 		return nil
 	}
-	return c.svc.ApplyOrderCancelled(context.Background(), evt)
+	if c.svc != nil {
+		if err := c.svc.ApplyOrderCancelled(context.Background(), evt); err != nil {
+			return err
+		}
+	}
+	if c.salesTracker != nil {
+		return c.salesTracker.ApplyOrderCancelled(context.Background(), evt)
+	}
+	return nil
 }

@@ -352,6 +352,8 @@ func (r *SqlCatalogRepository) GetAllProducts(
 		query += fmt.Sprintf(" ORDER BY p.product_price %s, p.product_id ASC", sortOrder)
 	case "product_avg_rating", "rating":
 		query += fmt.Sprintf(" ORDER BY p.product_avg_rating %s, p.product_id ASC", sortOrder)
+	case "product_sales_count", "sales_count", "sales":
+		query += fmt.Sprintf(" ORDER BY p.product_sales_count %s, p.product_id ASC", sortOrder)
 	default:
 		query += fmt.Sprintf(" ORDER BY p.product_created_at %s, p.product_id ASC", sortOrder)
 	}

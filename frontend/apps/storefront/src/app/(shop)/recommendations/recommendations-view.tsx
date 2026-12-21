@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
-import { ArrowLeft, Compass, Star } from "lucide-react";
+import { Compass, Star } from "lucide-react";
 import { authFetch } from "@/lib/api";
 import type { RecommendationShelf } from "@/lib/api-server";
 import {
@@ -136,15 +136,8 @@ export function RecommendationsView({ initialShelf }: RecommendationsViewProps) 
       ) : (
         <div className="p-12 text-center bg-white rounded-xl border border-slate-200">
           <p className="text-sm text-slate-600 font-body">
-            No recommendations available right now. Browse the catalog instead.
+            No recommendations available right now.
           </p>
-          <Link
-            href="/products"
-            className="inline-flex items-center gap-2 mt-4 px-5 py-2.5 rounded-md bg-[#007D9C] text-white text-xs font-bold font-heading hover:bg-[#00637C] transition-colors"
-          >
-            <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
-            Browse all products
-          </Link>
         </div>
       )}
     </div>
